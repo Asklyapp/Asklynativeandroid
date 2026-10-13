@@ -12,7 +12,7 @@ if (geckoVersion.isEmpty()) {
 
 android {
     namespace 'com.askly.android'
-    compileSdk 36
+    compileSdk 37
 
     defaultConfig {
         applicationId 'com.askly.android'

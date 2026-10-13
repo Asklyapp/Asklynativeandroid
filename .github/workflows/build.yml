@@ -16,14 +16,14 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -68,15 +68,19 @@ jobs:
           echo "GECKO_ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
           echo "GECKO_VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Make sure Android platform 36 is installed
+      - name: Make sure Android platform 37 is installed
         continue-on-error: true
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" || true
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKM" --list 2>/dev/null | grep -E "platforms;android-37" || true
+          for P in "platforms;android-37.0" "platforms;android-37"; do
+            if yes | "$SDKM" "$P"; then echo "Installed $P"; break; fi
+          done
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: "9.3.1"
 
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
