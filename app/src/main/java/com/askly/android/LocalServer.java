@@ -42,6 +42,20 @@ final class LocalServer {
     }
     private static final Map<String, Picked> PICKED = new ConcurrentHashMap<>();
 
+    /**
+     * Receives messages from the page. WPE WebKit 2.42 has no JS-interface / prompt hook, so
+     * bridge.js sends them as GET /__bridge?t=TOKEN&m=JSON to this server instead.
+     */
+    interface Bridge { void onMessage(String json); }
+
+    private static volatile Bridge bridge;
+    /** Random per launch; only pages we served (they get it injected) know it. */
+    private static final String TOKEN = UUID.randomUUID().toString().replace("-", "");
+    /** Result of the Android file picker, waiting for bridge.js to fetch it from /__pick_result. */
+    private static volatile String pickResult;
+
+    static void setBridge(Bridge b) { bridge = b; }
+    static void setPickResult(String json) { pickResult = json; }
     static void setBridgeScript(String js) { bridgeScript = js; }
     static void setContext(Context c) { appContext = c.getApplicationContext(); }
 
@@ -142,13 +156,19 @@ final class LocalServer {
                 return;
             }
 
-            String target = parts[1];
+            String rawTarget = parts[1];
+            String target = rawTarget;
             int cut = target.indexOf('?');
             if (cut >= 0) target = target.substring(0, cut);
             cut = target.indexOf('#');
             if (cut >= 0) target = target.substring(0, cut);
             String path = Uri.decode(target);
             if (path == null || path.isEmpty()) path = "/";
+
+            if (path.equals("/__bridge") || path.equals("/__pick_result")) {
+                serveBridge(out, path, rawTarget);
+                return;
+            }
 
             if (path.startsWith("/__picked/")) {
                 servePicked(out, path.substring("/__picked/".length()), headOnly);
@@ -170,6 +190,28 @@ final class LocalServer {
         }
     }
 
+    private static void serveBridge(OutputStream out, String path, String rawTarget) throws IOException {
+        Uri q = Uri.parse("http://localhost" + rawTarget);
+        if (!TOKEN.equals(q.getQueryParameter("t"))) {
+            respond(out, 403, "Forbidden", "text/plain", "Forbidden".getBytes(), false);
+            return;
+        }
+        if (path.equals("/__bridge")) {
+            String m = q.getQueryParameter("m");
+            Bridge b = bridge;
+            if (m != null && b != null) b.onMessage(m);
+            respond(out, 200, "OK", "text/plain", "ok".getBytes(), false);
+        } else {
+            String result = pickResult;
+            if (result == null) {
+                respond(out, 204, "No Content", "text/plain", new byte[0], false);
+            } else {
+                pickResult = null;
+                respond(out, 200, "OK", "application/json", result.getBytes(StandardCharsets.UTF_8), false);
+            }
+        }
+    }
+
     private static final Pattern HEAD_TAG = Pattern.compile("<head(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static final Pattern HTML_TAG = Pattern.compile("<html[^>]*>", Pattern.CASE_INSENSITIVE);
 
@@ -178,7 +220,8 @@ final class LocalServer {
         String js = bridgeScript;
         if (js == null || js.isEmpty()) return html;
         String text = new String(html, StandardCharsets.UTF_8);
-        String tag = "<script>" + js.replace("</script", "<\\/script") + "</script>";
+        String tag = "<script>" + js.replace("__ASKLY_TOKEN__", TOKEN).replace("</script", "<\\/script")
+                + "</script>";
         Matcher m = HEAD_TAG.matcher(text);
         if (!m.find()) {
             m = HTML_TAG.matcher(text);

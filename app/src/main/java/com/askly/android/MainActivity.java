@@ -25,11 +25,7 @@ import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.wpewebkit.wpeview.WPEJsPromptResult;
-import org.wpewebkit.wpeview.WebChromeClient;
-import org.wpewebkit.wpeview.WebContext;
-import org.wpewebkit.wpeview.WebView;
-import org.wpewebkit.wpeview.WebViewClient;
+import com.wpe.wpeview.WPEView;
 
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
@@ -43,10 +39,6 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     private static final String TAG = "Askly";
     private static final int REQ_FILE = 4711;
-    private static final String BRIDGE_PROMPT = "__askly__";
-
-    /** One engine context for the whole process (keeps cookies, OPFS, IndexedDB... between screens). */
-    private static WebContext sContext;
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -54,7 +46,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private View statusSpacer;
     private View navSpacer;
     private FrameLayout webHolder;
-    private WebView webView;
+    private WPEView webView;
 
     private LinearLayout overlay;
     private TextView titleView;
@@ -94,6 +86,11 @@ public class MainActivity extends Activity implements AppController.Listener {
 
         LocalServer.setContext(this);
         LocalServer.setBridgeScript(readAsset("bridge.js"));
+        LocalServer.setBridge(new LocalServer.Bridge() {
+            public void onMessage(String json) {
+                handleBridgeMessage(json);
+            }
+        });
         try {
             LocalServer.start();
         } catch (Exception e) {
@@ -119,7 +116,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         try {
             if (webView != null) {
                 webHolder.removeView(webView);
-                webView.destroy();
+                webView.getPage().close();
                 webView = null;
             }
         } catch (Exception ignored) {
@@ -148,30 +145,14 @@ public class MainActivity extends Activity implements AppController.Listener {
     }
 
     // ------------------------------------------------------------------
-    // WPE WebKit view
+    // WPE WebKit view (WebKit 2.42, runs on Android 9+)
     // ------------------------------------------------------------------
 
     private boolean openWebView() {
         try {
-            if (sContext == null) {
-                // ephemeralSession = false so storage (OPFS, IndexedDB, cookies) is kept on disk.
-                sContext = new WebContext(getApplicationContext(), false, false);
-            }
-            webView = new WebView(this, sContext);
-            webView.setWebViewClient(new WebViewClient());
-            webView.setWebChromeClient(new WebChromeClient() {
-                @Override
-                public boolean onJsPrompt(WebView view, String url, String message, String defaultValue,
-                                          WPEJsPromptResult result) {
-                    if (!BRIDGE_PROMPT.equals(message)) return false;
-                    // Only our own local page may talk to the app.
-                    if (url != null && url.startsWith("http://" + AppConfig.LOCAL_HOST + ":")) {
-                        handleBridgeMessage(defaultValue);
-                    }
-                    result.confirm("");
-                    return true;
-                }
-            });
+            // The engine keeps its data (cookies, IndexedDB, OPFS...) in the app's data directory,
+            // shared by every view, so it survives restarts.
+            webView = new WPEView(this);
             webHolder.addView(webView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             return true;
@@ -483,6 +464,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     // ------------------------------------------------------------------
 
     private void pickFiles(boolean multiple, String accept) {
+        LocalServer.setPickResult(null); // drop any stale result from an earlier pick
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
@@ -504,7 +486,11 @@ public class MainActivity extends Activity implements AppController.Listener {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_FILE || resultCode != RESULT_OK || data == null || webView == null) return;
+        if (requestCode != REQ_FILE) return;
+        if (resultCode != RESULT_OK || data == null) {
+            LocalServer.setPickResult("[]"); // cancelled: lets bridge.js stop waiting
+            return;
+        }
 
         List<Uri> uris = new ArrayList<>();
         ClipData clip = data.getClipData();
@@ -513,7 +499,10 @@ public class MainActivity extends Activity implements AppController.Listener {
         } else if (data.getData() != null) {
             uris.add(data.getData());
         }
-        if (uris.isEmpty()) return;
+        if (uris.isEmpty()) {
+            LocalServer.setPickResult("[]");
+            return;
+        }
 
         LocalServer.clearPicked();
         JSONArray list = new JSONArray();
@@ -529,9 +518,11 @@ public class MainActivity extends Activity implements AppController.Listener {
             }
         } catch (Exception e) {
             Log.w(TAG, "Couldn't read picked files: " + e);
+            LocalServer.setPickResult("[]");
             return;
         }
-        webView.evaluateJavascript("window.__asklyPicked && window.__asklyPicked(" + list + ");", null);
+        // The page polls /__pick_result (see bridge.js); this engine has no evaluateJavascript().
+        LocalServer.setPickResult(list.toString());
     }
 
     private String displayName(Uri uri) {

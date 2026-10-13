@@ -1,14 +1,19 @@
 // Injected by the app's local server at the very top of every HTML page it
 // serves (document start). WPE WebKit has no extension / JS-interface API, so
-// messages to the app go through window.prompt("__askly__", json), which the
-// app intercepts and answers immediately. Pages from other origins never get
-// this script, and the app ignores prompts that don't come from 127.0.0.1.
+// messages to the app are sent as a GET to the app's own local server
+// (/__bridge?t=TOKEN&m=JSON). The token is random per launch and only injected
+// into pages the app itself served, so other pages / apps can't use it.
 (function () {
   if (window.__asklyBridge) return;
   window.__asklyBridge = true;
 
+  var TOKEN = "__ASKLY_TOKEN__";
+
   function send(msg) {
-    try { window.prompt("__askly__", JSON.stringify(msg)); } catch (e) {}
+    try {
+      fetch("/__bridge?t=" + TOKEN + "&m=" + encodeURIComponent(JSON.stringify(msg)), { cache: "no-store" })
+        .catch(function () {});
+    } catch (e) {}
   }
 
   function clone(value) {
@@ -48,7 +53,7 @@
   };
 
   // ---- <input type="file"> ------------------------------------------------
-  // WPE WebKit for Android has no file-chooser callback yet, so we open the
+  // This WPE WebKit has no file-chooser callback, so we open the
   // Android picker ourselves. The app serves the chosen files from
   // /__picked/<id> and we turn them into real File objects here.
   var pendingInput = null;
@@ -59,7 +64,26 @@
     e.preventDefault();
     pendingInput = t;
     send({ type: "pickFiles", multiple: !!t.multiple, accept: t.accept || "" });
+    waitForPick();
   }, true);
+
+  // This engine has no evaluateJavascript(), so the app can't call us back.
+  // Instead we poll the app's local server until the picker has finished
+  // (an empty list means the user cancelled).
+  function waitForPick() {
+    var tries = 0;
+    (function tick() {
+      if (!pendingInput || tries++ > 600) { pendingInput = null; return; }
+      fetch("/__pick_result?t=" + TOKEN, { cache: "no-store" })
+        .then(function (r) { return r.status === 200 ? r.json() : null; })
+        .then(function (list) {
+          if (list === null) { setTimeout(tick, 400); return; }
+          if (list.length) window.__asklyPicked(list);
+          else pendingInput = null;
+        })
+        .catch(function () { setTimeout(tick, 800); });
+    })();
+  }
 
   window.__asklyPicked = function (list) {
     var input = pendingInput;

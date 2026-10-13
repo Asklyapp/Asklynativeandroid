@@ -1,4 +1,4 @@
-name: Build Android APK (WPE WebKit)
+name: Build Android APK (WPE WebKit 2.42, Android 9+)
 
 on:
   push:
@@ -8,11 +8,19 @@ on:
       wpe_ref:
         description: "Igalia/wpe-android git ref (commit SHA, tag or branch)"
         required: false
-        default: "95f2f2d3e85545e3f2fb19f9148a070b7bb460d7"
+        default: "d539db9e5044bd4680c56e026da12630eef9d069"
+      wpe_webkit_version:
+        description: "WPE WebKit prebuilt package version (https://wpewebkit.org/android/bootstrap/)"
+        required: false
+        default: "2.42.1"
 
 env:
-  # Pinned on purpose: the WPE Android API is still changing between commits.
-  WPE_REF: ${{ github.event.inputs.wpe_ref || '95f2f2d3e85545e3f2fb19f9148a070b7bb460d7' }}
+  # Pinned on purpose. This is the LAST wpe-android / WebKit pair whose prebuilt binaries were
+  # compiled for an old Android API level (Igalia switched to API 31 = Android 12 in Nov 2023).
+  # The library is then patched by wpe-patch/apply.py to run on Android 9 (API 28).
+  WPE_REF: ${{ github.event.inputs.wpe_ref || 'd539db9e5044bd4680c56e026da12630eef9d069' }}
+  WPE_WEBKIT_VERSION: ${{ github.event.inputs.wpe_webkit_version || '2.42.1' }}
+  NDK_VERSION: "25.2.9519653"
 
 jobs:
   build:
@@ -45,25 +53,38 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           log-accepted-android-sdk-licenses: false
-          packages: "platform-tools cmake;3.31.1"
+          packages: "platform-tools platforms;android-34 build-tools;33.0.1 build-tools;34.0.0 ndk;25.2.9519653 cmake;3.22.1"
+
+      # Adds the OpenGL renderer that works below Android 10, lowers minSdk to 28, enables OPFS flags.
+      - name: Patch WPE Android for Android 9
+        run: python3 wpe-patch/apply.py wpe-android
 
       # Downloads Igalia's PREBUILT WPE WebKit libraries (arm64). Nothing is compiled here.
       - name: Fetch WPE WebKit binaries
         working-directory: wpe-android
-        run: python3 tools/scripts/bootstrap.py -a arm64
+        run: python3 tools/scripts/bootstrap.py -a arm64 -v "$WPE_WEBKIT_VERSION"
 
-      - name: Build wpeview AAR
-        working-directory: wpe-android
+      # Does every native library only use things Android 9 has? Also looks for OPFS inside WebKit.
+      - name: Check Android 9 compatibility of the WebKit binaries
         run: |
-          ./gradlew :wpeview:assembleRelease --no-daemon --stacktrace \
-            || ./gradlew :wpeview:assembleDebug --no-daemon --stacktrace
-          find wpeview/build/outputs/aar -name '*.aar' -print
+          python3 tools/check_api28.py "$ANDROID_HOME/ndk/$NDK_VERSION" \
+            wpe-android/wpe/src/main/jniLibs/arm64-v8a \
+            wpe-android/wpe/src/main/cpp/imported/lib/arm64-v8a | tee android9-check.txt
+          { echo '### Android 9 check'; echo '```'; cat android9-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build wpe AAR
+        working-directory: wpe-android
+        env:
+          PIP_BREAK_SYSTEM_PACKAGES: "1"
+        run: |
+          ./gradlew :wpe:assembleRelease --no-daemon --stacktrace -x installGitHook -x installQATools
+          find wpe/build/outputs/aar -name '*.aar' -print
 
       - name: Copy AAR into the app
         run: |
-          AAR=$(find wpe-android/wpeview/build/outputs/aar -name 'wpeview-release.aar' | head -n 1)
-          [ -z "$AAR" ] && AAR=$(find wpe-android/wpeview/build/outputs/aar -name '*.aar' | head -n 1)
-          [ -z "$AAR" ] && { echo "::error::wpeview AAR not found"; exit 1; }
+          AAR=$(find wpe-android/wpe/build/outputs/aar -name 'wpe-release.aar' | head -n 1)
+          [ -z "$AAR" ] && AAR=$(find wpe-android/wpe/build/outputs/aar -name '*.aar' | head -n 1)
+          [ -z "$AAR" ] && { echo "::error::wpe AAR not found"; exit 1; }
           echo "Using $AAR"
           mkdir -p app/libs
           cp "$AAR" app/libs/wpeview.aar
@@ -91,3 +112,11 @@ jobs:
           name: AsklyAndroid-WPE-apk
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+
+      - name: Upload Android 9 check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android9-check
+          path: android9-check.txt
+          if-no-files-found: ignore

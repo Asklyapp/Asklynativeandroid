@@ -5,7 +5,7 @@ plugins {
 // The WPE WebKit library (wpeview.aar) is built by the GitHub workflow
 // (see .github/workflows/build.yml) and copied into app/libs/ before this runs.
 if (!file('libs/wpeview.aar').exists()) {
-    throw new GradleException('app/libs/wpeview.aar is missing. Build through the GitHub workflow, which builds it from Igalia/wpe-android.')
+    throw new GradleException('app/libs/wpeview.aar is missing. Build through the GitHub workflow, which builds it from Igalia/wpe-android (patched by wpe-patch/apply.py).')
 }
 
 android {
@@ -14,8 +14,8 @@ android {
 
     defaultConfig {
         applicationId 'com.askly.android'
-        // WPE WebKit for Android needs Android 12 (API 31) or newer.
-        minSdk 31
+        // WPE WebKit 2.42 (patched with a GLES renderer, see wpe-patch/) runs on Android 9 (API 28) or newer.
+        minSdk 28
         targetSdk 35
         versionCode 1
         versionName '1.0'
