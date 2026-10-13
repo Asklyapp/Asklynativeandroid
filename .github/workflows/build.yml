@@ -1,0 +1,93 @@
+name: Build Android APK (WPE WebKit)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      wpe_ref:
+        description: "Igalia/wpe-android git ref (commit SHA, tag or branch)"
+        required: false
+        default: "95f2f2d3e85545e3f2fb19f9148a070b7bb460d7"
+
+env:
+  # Pinned on purpose: the WPE Android API is still changing between commits.
+  WPE_REF: ${{ github.event.inputs.wpe_ref || '95f2f2d3e85545e3f2fb19f9148a070b7bb460d7' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /usr/local/julia*
+          sudo rm -rf /usr/local/share/chromium /usr/local/share/powershell /opt/microsoft /opt/google /opt/az
+          df -h /
+
+      - name: Checkout app
+        uses: actions/checkout@v5
+
+      - name: Checkout WPE Android (Igalia)
+        uses: actions/checkout@v5
+        with:
+          repository: Igalia/wpe-android
+          ref: ${{ env.WPE_REF }}
+          path: wpe-android
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+          packages: "platform-tools cmake;3.31.1"
+
+      # Downloads Igalia's PREBUILT WPE WebKit libraries (arm64). Nothing is compiled here.
+      - name: Fetch WPE WebKit binaries
+        working-directory: wpe-android
+        run: python3 tools/scripts/bootstrap.py -a arm64
+
+      - name: Build wpeview AAR
+        working-directory: wpe-android
+        run: |
+          ./gradlew :wpeview:assembleRelease --no-daemon --stacktrace \
+            || ./gradlew :wpeview:assembleDebug --no-daemon --stacktrace
+          find wpeview/build/outputs/aar -name '*.aar' -print
+
+      - name: Copy AAR into the app
+        run: |
+          AAR=$(find wpe-android/wpeview/build/outputs/aar -name 'wpeview-release.aar' | head -n 1)
+          [ -z "$AAR" ] && AAR=$(find wpe-android/wpeview/build/outputs/aar -name '*.aar' | head -n 1)
+          [ -z "$AAR" ] && { echo "::error::wpeview AAR not found"; exit 1; }
+          echo "Using $AAR"
+          mkdir -p app/libs
+          cp "$AAR" app/libs/wpeview.aar
+          ls -lh app/libs
+
+      - name: Make sure Android platform 37 is installed
+        continue-on-error: true
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for P in "platforms;android-37.0" "platforms;android-37"; do
+            if yes | "$SDKM" "$P"; then echo "Installed $P"; break; fi
+          done
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Build release APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AsklyAndroid-WPE-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
