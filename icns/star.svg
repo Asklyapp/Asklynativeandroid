@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%" onload="init(evt)" style="background: transparent; user-select: none;">
+  <script type="text/javascript">
+    <![CDATA[
+    var isDragging = false;
+    var startX = 0;
+    var rotateY = 0;
+    var idleTimer, snapAnimationId;
+    var depth = 14;
+    var RW = 480, RH = 480;
+    var CX = 250, CY = 250;
+    var cornerR = 130;
+    var RIM_SEGS = 128;
+
+    var autoPlaying = false;
+    var autoAnimationId;
+
+    var starPoints = [
+  { x: 0, y: -158 },
+  { x: 37, y: -53 },
+  { x: 150, y: -49 },
+  { x: 60, y: 20 },
+  { x: 93, y: 127 },
+  { x: 0, y: 67 },
+  { x: -93, y: 127 },
+  { x: -60, y: 20 },
+  { x: -150, y: -49 },
+  { x: -37, y: -53 }
+];
+
+    var rimFrontEls = [], rimBackEls = [];
+    var frontFaceEl = null, backFaceEl = null;
+    var frontPlayEl = null, backPlayEl = null;
+    var backTextEl = null;
+    var frontBorderEl = null, backBorderEl = null;
+    var frontShineEl = null;
+
+    function getRoundedRectPoints(w, h, r, cx, cy) {
+      var hw = w / 2, hh = h / 2;
+      var pts = [];
+      var cornerSegs = 20;
+
+      function addCorner(ox, oy, startAngle) {
+        for (var i = 0; i <= cornerSegs; i++) {
+          var a = startAngle + (i / cornerSegs) * (Math.PI / 2);
+          pts.push({ x: cx + ox + Math.cos(a) * r, y: cy + oy + Math.sin(a) * r });
+        }
+      }
+
+      addCorner(hw - r, -(hh - r), -Math.PI / 2);
+      addCorner(hw - r,  (hh - r),  0);
+      addCorner(-(hw - r), (hh - r), Math.PI / 2);
+      addCorner(-(hw - r), -(hh - r), Math.PI);
+
+      return pts;
+    }
+
+    function project(x, y, z, radY) {
+      var cx = x - CX, cy = y - CY;
+      var cosY = Math.cos(radY), sinY = Math.sin(radY);
+      return { x: cx * cosY - z * sinY + CX, y: cy + CY, z: cx * sinY + z * cosY };
+    }
+
+    function makeRect(z, radY) {
+      var basePts = getRoundedRectPoints(RW, RH, cornerR, CX, CY);
+      return basePts.map(function(p) {
+        return project(p.x, p.y, z, radY);
+      });
+    }
+
+    function starProjected(z, radY) {
+      return starPoints.map(function(p){ return project(p.x + CX, p.y + CY, z, radY); });
+    }
+
+    function ptsStr(pts) {
+      return pts.map(function(p){ return p.x.toFixed(1)+','+p.y.toFixed(1); }).join(' ');
+    }
+
+    function init(evt) {
+      var svg = evt.target;
+      var gRimBack  = svg.getElementById('rim-back');
+      var gFaces    = svg.getElementById('faces');
+      var gRimFront = svg.getElementById('rim-front');
+      var gDecals   = svg.getElementById('decals');
+
+      // Defs for gradients
+      var defs = document.createElementNS("http://www.w3.org/2000/svg","defs");
+      svg.insertBefore(defs, svg.firstChild);
+
+      backFaceEl = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+      backFaceEl.setAttribute("stroke","none");
+      gFaces.appendChild(backFaceEl);
+
+      frontFaceEl = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+      frontFaceEl.setAttribute("stroke","none");
+      gFaces.appendChild(frontFaceEl);
+
+      for (var i = 0; i < RIM_SEGS; i++) {
+        var pb = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+        pb.setAttribute("stroke","none");
+        gRimBack.appendChild(pb);
+        rimBackEls.push(pb);
+
+        var pf = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+        pf.setAttribute("stroke","none");
+        gRimFront.appendChild(pf);
+        rimFrontEls.push(pf);
+      }
+
+      // Back border
+      backBorderEl = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+      backBorderEl.setAttribute("fill","none");
+      backBorderEl.setAttribute("stroke","rgba(180,180,180,0.4)");
+      backBorderEl.setAttribute("stroke-width","2");
+      gDecals.appendChild(backBorderEl);
+
+      // Back play ghost
+      backPlayEl = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+      backPlayEl.setAttribute("stroke","none");
+      gDecals.appendChild(backPlayEl);
+
+      // Back text
+      backTextEl = document.createElementNS("http://www.w3.org/2000/svg","text");
+      backTextEl.setAttribute("text-anchor","middle");
+      backTextEl.setAttribute("dominant-baseline","central");
+      backTextEl.setAttribute("font-family","-apple-system, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif");
+      backTextEl.setAttribute("font-weight","700");
+      backTextEl.setAttribute("font-size","52");
+      backTextEl.setAttribute("letter-spacing","6");
+      backTextEl.setAttribute("fill","#333333");
+      backTextEl.setAttribute("stroke","rgba(255,255,255,0.1)");
+      backTextEl.setAttribute("stroke-width","1");
+      backTextEl.setAttribute("paint-order","stroke");
+      backTextEl.textContent = "ASKLY";
+      gDecals.appendChild(backTextEl);
+
+      // Front play button triangle
+      frontPlayEl = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+      frontPlayEl.setAttribute("stroke","none");
+      gDecals.appendChild(frontPlayEl);
+
+      // Front border inner inset line
+      frontBorderEl = document.createElementNS("http://www.w3.org/2000/svg","polygon");
+      frontBorderEl.setAttribute("fill","none");
+      frontBorderEl.setAttribute("stroke","#5a5a5a");
+      frontBorderEl.setAttribute("stroke-width","2.5");
+      gDecals.appendChild(frontBorderEl);
+
+      render3D();
+      svg.addEventListener('mousedown', startDrag);
+      svg.addEventListener('touchstart', startDrag, {passive: false});
+
+      // Auto-play a flip-to-back-and-return intro animation every time this loads.
+      startAutoFlip();
+    }
+
+    function startDrag(e) {
+      e.preventDefault();
+      isDragging = true;
+      autoPlaying = false;
+      cancelAnimationFrame(autoAnimationId);
+      cancelAnimationFrame(snapAnimationId);
+      clearTimeout(idleTimer);
+      startX = (e.touches ? e.touches[0] : e).clientX;
+      window.addEventListener('mousemove', drag);
+      window.addEventListener('touchmove', drag, {passive: false});
+      window.addEventListener('mouseup', endDrag);
+      window.addEventListener('touchend', endDrag);
+    }
+
+    function drag(e) {
+      if (!isDragging) return;
+      var ex = (e.touches ? e.touches[0] : e).clientX;
+      rotateY -= (ex - startX) * 1.5;
+      render3D();
+      startX = ex;
+    }
+
+    function endDrag() {
+      isDragging = false;
+      window.removeEventListener('mousemove', drag);
+      window.removeEventListener('touchmove', drag);
+      window.removeEventListener('mouseup', endDrag);
+      window.removeEventListener('touchend', endDrag);
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(startSnapBack, 100);
+    }
+
+    function startSnapBack() {
+      var ease = 0.07;
+      function animate() {
+        if (isDragging) return;
+        rotateY += (0 - rotateY) * ease;
+        render3D();
+        if (Math.abs(rotateY) > 0.05) { snapAnimationId = requestAnimationFrame(animate); }
+        else { rotateY = 0; render3D(); }
+      }
+      snapAnimationId = requestAnimationFrame(animate);
+    }
+
+    // Eases the coin from 0deg -> 180deg (showing the back) and then back to
+    // 0deg again, automatically, without needing user interaction. Runs once
+    // per load so the user sees the coin can be flipped.
+    function startAutoFlip() {
+      autoPlaying = true;
+      var startTime = null;
+      var holdStart = null;
+      var phase = 'toBack'; // 'toBack' -> 'hold' -> 'toFront'
+      var toBackMs = 900;
+      var holdMs = 550;
+      var toFrontMs = 900;
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function step(timestamp) {
+        if (isDragging || !autoPlaying) return;
+
+        if (phase === 'toBack') {
+          if (startTime === null) startTime = timestamp;
+          var elapsed = timestamp - startTime;
+          var t = Math.min(1, elapsed / toBackMs);
+          rotateY = easeInOutCubic(t) * 180;
+          render3D();
+          if (t >= 1) {
+            phase = 'hold';
+            holdStart = timestamp;
+          }
+          autoAnimationId = requestAnimationFrame(step);
+        } else if (phase === 'hold') {
+          var heldFor = timestamp - holdStart;
+          if (heldFor >= holdMs) {
+            phase = 'toFront';
+            startTime = timestamp;
+          }
+          autoAnimationId = requestAnimationFrame(step);
+        } else if (phase === 'toFront') {
+          var elapsed2 = timestamp - startTime;
+          var t2 = Math.min(1, elapsed2 / toFrontMs);
+          rotateY = 180 + easeInOutCubic(t2) * 180; // continues 180 -> 360, visually same as front
+          render3D();
+          if (t2 >= 1) {
+            rotateY = 0;
+            render3D();
+            autoPlaying = false;
+            return;
+          }
+          autoAnimationId = requestAnimationFrame(step);
+        }
+      }
+
+      autoAnimationId = requestAnimationFrame(step);
+    }
+
+    function render3D() {
+      var radY = rotateY * Math.PI / 180;
+      var cosY = Math.cos(radY);
+      var showFront = cosY >= 0;
+
+      var fp = makeRect( depth, radY);
+      var bp = makeRect(-depth, radY);
+      var n  = fp.length;
+
+      // Faces — brushed silver look via flat tones
+      backFaceEl.setAttribute("points", ptsStr(bp));
+      backFaceEl.setAttribute("fill", "#b0b0b0");
+
+      // Front face: light silver, slightly lighter in center
+      frontFaceEl.setAttribute("points", ptsStr(fp));
+      frontFaceEl.setAttribute("fill", showFront ? "#d8d8d8" : "#b0b0b0");
+
+      for (var i = 0; i < n; i++) {
+        var ni = (i + 1) % n;
+        var str = fp[i].x.toFixed(1)+","+fp[i].y.toFixed(1)+" "+
+                  fp[ni].x.toFixed(1)+","+fp[ni].y.toFixed(1)+" "+
+                  bp[ni].x.toFixed(1)+","+bp[ni].y.toFixed(1)+" "+
+                  bp[i].x.toFixed(1)+","+bp[i].y.toFixed(1);
+
+        var ax = fp[ni].x - fp[i].x, ay = fp[ni].y - fp[i].y;
+        var bx = bp[i].x  - fp[i].x, by = bp[i].y  - fp[i].y;
+        var nz = ax * by - ay * bx;
+
+        var angle = ((i + 0.5) / n) * Math.PI * 2;
+        var brightness = (Math.cos(angle) * cosY + 1) / 2;
+
+        // Silver/chrome rim: tight bright highlight, dark shadow, very metallic
+        var base = 90;
+        var highlight = brightness * brightness * 165;
+        var v = Math.min(255, Math.max(base, Math.round(base + highlight)));
+        var col = "rgb("+v+","+v+","+v+")";
+
+        if (i < rimBackEls.length && i < rimFrontEls.length) {
+          if (-nz > 0) {
+            rimFrontEls[i].setAttribute("points", str);
+            rimFrontEls[i].setAttribute("fill", col);
+            rimBackEls[i].setAttribute("points","0,0");
+          } else {
+            rimBackEls[i].setAttribute("points", str);
+            rimBackEls[i].setAttribute("fill", col);
+            rimFrontEls[i].setAttribute("points","0,0");
+          }
+        }
+      }
+
+      if (showFront) {
+        // Front: show the star, dark silver/charcoal
+        var tPts = starProjected(depth + 1, radY);
+        frontPlayEl.setAttribute("points", ptsStr(tPts));
+        frontPlayEl.setAttribute("fill", "#5a5a5a");
+        frontPlayEl.setAttribute("opacity", cosY.toFixed(3));
+
+        // Inner border — inset rectangle outline
+        // Shrink the face points toward center for the inset border
+        var insetPts = makeRectInset(depth, radY, 18);
+        frontBorderEl.setAttribute("points", ptsStr(insetPts));
+        frontBorderEl.setAttribute("opacity", cosY.toFixed(3));
+
+        backTextEl.setAttribute("opacity","0");
+        backPlayEl.setAttribute("points","0,0");
+        backBorderEl.setAttribute("points","0,0");
+
+      } else {
+        var bTPts = starProjected(-depth - 1, radY);
+        backPlayEl.setAttribute("points", ptsStr(bTPts));
+        backPlayEl.setAttribute("fill", "rgba(80,80,80,0.15)");
+        backPlayEl.setAttribute("opacity", Math.abs(cosY).toFixed(3));
+
+        backBorderEl.setAttribute("points", ptsStr(bp));
+        backBorderEl.setAttribute("opacity", Math.abs(cosY).toFixed(3));
+
+        var bc = project(CX, CY, -depth - 1, radY);
+        backTextEl.setAttribute("transform",
+          "translate("+bc.x.toFixed(1)+","+bc.y.toFixed(1)+") " +
+          "scale("+(-cosY).toFixed(3)+",1) " +
+          "translate("+(-bc.x).toFixed(1)+","+(-bc.y).toFixed(1)+")"
+        );
+        backTextEl.setAttribute("x", bc.x.toFixed(1));
+        backTextEl.setAttribute("y", bc.y.toFixed(1));
+        backTextEl.setAttribute("opacity", Math.min(1, Math.abs(cosY) * 2).toFixed(2));
+
+        frontPlayEl.setAttribute("opacity","0");
+        frontBorderEl.setAttribute("opacity","0");
+      }
+    }
+
+    function makeRectInset(z, radY, inset) {
+      var basePts = getRoundedRectPoints(RW - inset*2, RH - inset*2, Math.max(10, cornerR - inset), CX, CY);
+      return basePts.map(function(p) {
+        return project(p.x, p.y, z, radY);
+      });
+    }
+    ]]>
+  </script>
+
+  <g id="scene" style="cursor: grab; pointer-events: fill;">
+    <g id="rim-back"></g>
+    <g id="faces"></g>
+    <g id="rim-front"></g>
+    <g id="decals"></g>
+  </g>
+</svg>

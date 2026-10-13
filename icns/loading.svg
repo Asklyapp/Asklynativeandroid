@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44">
+    <g transform="translate(22,22)">
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff">
+            <animate attributeName="opacity" values="1;0.1;0.22;0.36;0.5;0.64;0.78;0.92" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(45)">
+            <animate attributeName="opacity" values="0.92;1;0.1;0.22;0.36;0.5;0.64;0.78" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(90)">
+            <animate attributeName="opacity" values="0.78;0.92;1;0.1;0.22;0.36;0.5;0.64" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(135)">
+            <animate attributeName="opacity" values="0.64;0.78;0.92;1;0.1;0.22;0.36;0.5" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(180)">
+            <animate attributeName="opacity" values="0.5;0.64;0.78;0.92;1;0.1;0.22;0.36" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(225)">
+            <animate attributeName="opacity" values="0.36;0.5;0.64;0.78;0.92;1;0.1;0.22" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(270)">
+            <animate attributeName="opacity" values="0.22;0.36;0.5;0.64;0.78;0.92;1;0.1" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+        <rect x="-1.5" y="-11" width="3" height="7.5" rx="1.5" fill="#ffffff" transform="rotate(315)">
+            <animate attributeName="opacity" values="0.1;0.22;0.36;0.5;0.64;0.78;0.92;1" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+    </g>
+</svg>

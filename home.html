@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Localized Proximity Reflection</title>
+  <style>
+    :root {
+      --reflection-x: 50%;
+      --reflection-y: 50%;
+      --reflection-color: rgba(255, 255, 255, 0);
+      --reflection-opacity: 0;
+      --reflection-size: 0px;
+    }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1015;
+      color: #fff;
+      overflow: hidden;
+      position: relative;
+    }
+    
+    .instructions {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 8px 16px;
+      border-radius: 20px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.85rem;
+      pointer-events: none;
+      letter-spacing: 0.3px;
+    }
+    
+    /* Target Box */
+    .target-box {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      background: rgba(30, 32, 45, 0.7);
+      backdrop-filter: blur(12px);
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.5);
+      font-weight: 500;
+      user-select: none;
+      overflow: hidden;
+    }
+    
+    /* Localized Reflection Overlay */
+    .target-box::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 24px;
+      pointer-events: none;
+      background: radial-gradient(circle var(--reflection-size) at var(--reflection-x) var(--reflection-y),
+          var(--reflection-color) 0%,
+          rgba(255, 255, 255, 0) 70%);
+      opacity: var(--reflection-opacity);
+      transition: opacity 0.1s ease;
+    }
+    
+    /* Draggable Shapes */
+    .draggable-shape {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: grab;
+      user-select: none;
+      z-index: 5;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease;
+    }
+    
+    .draggable-shape:active {
+      cursor: grabbing;
+      transform: scale(1.05);
+    }
+    
+    .shape-circle {
+      width: 75px;
+      height: 75px;
+      border-radius: 50%;
+      background: #ff3366;
+      left: 100px;
+      top: 100px;
+    }
+    
+    .shape-square {
+      width: 85px;
+      height: 85px;
+      border-radius: 16px;
+      background: #2ed573;
+      right: 120px;
+      top: 100px;
+    }
+    
+    .shape-pill {
+      width: 110px;
+      height: 55px;
+      border-radius: 30px;
+      background: #ffa502;
+      left: 150px;
+      bottom: 100px;
+    }
+  </style>
+</head>
+
+<body>
+  
+  <div class="instructions">Drag shapes anywhere. Move close to see a localized surface reflection!</div>
+  
+  <!-- Center Target Box -->
+  <div class="target-box" id="targetBox">
+    Reflection Surface
+  </div>
+  
+  <!-- Draggable Shapes -->
+  <div class="draggable-shape shape-circle" data-color="rgba(255, 51, 102, 0.85)">Red</div>
+  <div class="draggable-shape shape-square" data-color="rgba(46, 213, 115, 0.85)">Green</div>
+  <div class="draggable-shape shape-pill" data-color="rgba(255, 165, 2, 0.85)">Orange</div>
+  
+  <script>
+    const targetBox = document.getElementById('targetBox');
+    const shapes = document.querySelectorAll('.draggable-shape');
+    
+    const DETECTION_RADIUS = 200; // Max distance in pixels where reflection triggers
+    
+    function updateReflections() {
+      const targetRect = targetBox.getBoundingClientRect();
+      const targetCenterX = targetRect.left + targetRect.width / 2;
+      const targetCenterY = targetRect.top + targetRect.height / 2;
+      
+      let closestShape = null;
+      let minDistance = Infinity;
+      let activeColor = '';
+      
+      shapes.forEach(shape => {
+        const sRect = shape.getBoundingClientRect();
+        const sCenterX = sRect.left + sRect.width / 2;
+        const sCenterY = sRect.top + sRect.height / 2;
+        
+        // Calculate distance from center to center (approximate edge proximity)
+        const dx = sCenterX - targetCenterX;
+        const dy = sCenterY - targetCenterY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestShape = { sCenterX, sCenterY, sRect };
+          activeColor = shape.getAttribute('data-color');
+        }
+      });
+      
+      const rootStyle = document.documentElement.style;
+      
+      // Check if the closest shape is within detection range
+      if (closestShape && minDistance < DETECTION_RADIUS + (targetRect.width / 2)) {
+        // Calculate intersection point on the target box perimeter closest to the shape
+        const angle = Math.atan2(closestShape.sCenterY - targetCenterY, closestShape.sCenterX - targetCenterX);
+        
+        // Map angle to internal percentage coordinates of the target box (0% to 100%)
+        const relX = 50 + (Math.cos(angle) * 50);
+        const relY = 50 + (Math.sin(angle) * 50);
+        
+        // Proximity intensity: 0 when far, 1 when touching/overlapping
+        const edgeDist = Math.max(0, minDistance - (targetRect.width / 2));
+        const intensity = Math.max(0, 1 - (edgeDist / DETECTION_RADIUS));
+        
+        rootStyle.setProperty('--reflection-x', `${relX}%`);
+        rootStyle.setProperty('--reflection-y', `${relY}%`);
+        rootStyle.setProperty('--reflection-color', activeColor);
+        rootStyle.setProperty('--reflection-opacity', intensity.toFixed(2));
+        rootStyle.setProperty('--reflection-size', `${60 + intensity * 80}px`);
+      } else {
+        // Out of range, hide reflection completely
+        rootStyle.setProperty('--reflection-opacity', '0');
+      }
+    }
+    
+    // Unrestricted Free-Roaming Dragging Logic
+    shapes.forEach(shape => {
+      let isDragging = false;
+      let startX, startY;
+      
+      shape.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        startX = e.clientX - shape.offsetLeft;
+        startY = e.clientY - shape.offsetTop;
+        shape.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      
+      shape.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        
+        let newX = e.clientX - startX;
+        let newY = e.clientY - startY;
+        
+        // No boundary limits: move anywhere on screen freely
+        shape.style.left = `${newX}px`;
+        shape.style.top = `${newY}px`;
+        shape.style.right = 'auto';
+        shape.style.bottom = 'auto';
+        
+        updateReflections();
+      });
+      
+      shape.addEventListener('pointerup', (e) => {
+        isDragging = false;
+        shape.releasePointerCapture(e.pointerId);
+      });
+    });
+    
+    // Initial calculation
+    window.addEventListener('load', updateReflections);
+  </script>
+</body>
+
+</html>
