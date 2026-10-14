@@ -9,6 +9,26 @@
 
   var TOKEN = "__ASKLY_TOKEN__";
 
+  // Every same-origin worker script is requested with ?__fsw=TOKEN so the local server can
+  // prepend fs-shim.js (working createSyncAccessHandle backed by real device storage).
+  (function () {
+    var NW = window.Worker;
+    if (!NW) return;
+    function rewrite(url) {
+      try {
+        var u = new URL(String(url), document.baseURI);
+        if (u.origin === location.origin && /\.m?js$/i.test(u.pathname)) {
+          u.searchParams.set("__fsw", TOKEN);
+          return u.href;
+        }
+      } catch (e) {}
+      return url;
+    }
+    window.Worker = class extends NW {
+      constructor(url, opts) { super(rewrite(url), opts); }
+    };
+  })();
+
   function send(msg) {
     try {
       fetch("/__bridge?t=" + TOKEN + "&m=" + encodeURIComponent(JSON.stringify(msg)), { cache: "no-store" })

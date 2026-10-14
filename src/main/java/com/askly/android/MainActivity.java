@@ -86,6 +86,7 @@ public class MainActivity extends Activity implements AppController.Listener {
 
         LocalServer.setContext(this);
         LocalServer.setBridgeScript(readAsset("bridge.js"));
+        LocalServer.setFsShim(readAsset("fs-shim.js"));
         LocalServer.setBridge(new LocalServer.Bridge() {
             public void onMessage(String json) {
                 handleBridgeMessage(json);

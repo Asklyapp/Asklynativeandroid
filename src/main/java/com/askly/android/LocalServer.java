@@ -57,7 +57,9 @@ final class LocalServer {
     static void setBridge(Bridge b) { bridge = b; }
     static void setPickResult(String json) { pickResult = json; }
     static void setBridgeScript(String js) { bridgeScript = js; }
-    static void setContext(Context c) { appContext = c.getApplicationContext(); }
+    static void setContext(Context c) { appContext = c.getApplicationContext(); NativeFs.init(appContext); }
+    private static volatile String fsShim;
+    static void setFsShim(String js) { fsShim = js; }
 
     /** Makes a file the user picked available at /__picked/<id>. Returns the id. */
     static String registerPicked(Uri uri, String mime) {
@@ -151,7 +153,8 @@ final class LocalServer {
 
             String method = parts[0];
             boolean headOnly = method.equals("HEAD");
-            if (!method.equals("GET") && !headOnly) {
+            boolean isPost = method.equals("POST");
+            if (!method.equals("GET") && !headOnly && !isPost) {
                 respond(out, 405, "Method Not Allowed", "text/plain", "Method not allowed".getBytes(), false);
                 return;
             }
@@ -164,6 +167,15 @@ final class LocalServer {
             if (cut >= 0) target = target.substring(0, cut);
             String path = Uri.decode(target);
             if (path == null || path.isEmpty()) path = "/";
+
+            if (path.equals("/__fs")) {
+                serveFs(in, out, head, rawTarget);
+                return;
+            }
+            if (isPost) {
+                respond(out, 405, "Method Not Allowed", "text/plain", "Method not allowed".getBytes(), false);
+                return;
+            }
 
             if (path.equals("/__bridge") || path.equals("/__pick_result")) {
                 serveBridge(out, path, rawTarget);
@@ -178,6 +190,9 @@ final class LocalServer {
             byte[] data = AssetStore.get().data(path);
             if (data != null && mimeFor(path).startsWith("text/html")) {
                 data = injectBridge(data);
+            } else if (data != null && mimeFor(path).startsWith("application/javascript")
+                    && TOKEN.equals(Uri.parse("http://localhost" + rawTarget).getQueryParameter("__fsw"))) {
+                data = prependFsShim(data);
             }
             if (data == null) {
                 respond(out, 404, "Not Found", "text/plain", "Not found".getBytes(), headOnly);
@@ -209,6 +224,47 @@ final class LocalServer {
                 pickResult = null;
                 respond(out, 200, "OK", "application/json", result.getBytes(StandardCharsets.UTF_8), false);
             }
+        }
+    }
+
+    private static final Pattern CONTENT_LENGTH = Pattern.compile("(?im)^content-length:\\s*(\\d+)");
+
+    /** Worker scripts get the device-storage sync-handle shim in front (only when asked with the token). */
+    private static byte[] prependFsShim(byte[] js) {
+        String shim = fsShim;
+        if (shim == null || shim.isEmpty()) return js;
+        String text = new String(js, StandardCharsets.UTF_8);
+        return (shim.replace("__ASKLY_TOKEN__", TOKEN) + "\n" + text).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** /__fs: reads/writes real files in the app's storage for fs-shim.js. */
+    private static void serveFs(InputStream in, OutputStream out, String head, String rawTarget) throws IOException {
+        Uri q = Uri.parse("http://localhost" + rawTarget);
+        if (!TOKEN.equals(q.getQueryParameter("t"))) {
+            respond(out, 403, "Forbidden", "text/plain", "Forbidden".getBytes(), false);
+            return;
+        }
+        int len = 0;
+        Matcher cl = CONTENT_LENGTH.matcher(head);
+        if (cl.find()) {
+            try { len = Integer.parseInt(cl.group(1)); } catch (NumberFormatException ignored) { }
+        }
+        if (len > 64 * 1024 * 1024) {
+            respond(out, 413, "Payload Too Large", "text/plain", "Too large".getBytes(), false);
+            return;
+        }
+        byte[] body = new byte[len];
+        int off = 0;
+        while (off < len) {
+            int n = in.read(body, off, len - off);
+            if (n < 0) break;
+            off += n;
+        }
+        try {
+            byte[] res = NativeFs.run(q.getQueryParameter("op"), q.getQueryParameter("p"), q, body);
+            respond(out, 200, "OK", "application/octet-stream", res, false);
+        } catch (Exception e) {
+            respond(out, 500, "Error", "text/plain", String.valueOf(e.getMessage()).getBytes(), false);
         }
     }
 
