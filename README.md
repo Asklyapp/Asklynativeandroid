@@ -15,9 +15,10 @@ The workflow checks out `Igalia/wpe-android` at a pinned commit (2.42.1 era), pa
 `wpe-patch/apply.py`, downloads Igalia's prebuilt WebKit 2.42.1 binaries, builds `wpeview.aar`,
 then builds this app against it. Nothing heavy is compiled on the runner.
 
-Every run also checks the prebuilt libraries (`tools/check_api28.py`): that all their native symbols
-exist on API 28, and that OPFS code is present inside WebKit. Read it in the run's **Summary** page
-(or the `android9-check` artifact). **Look at it after the first build.**
+The prebuilt WebKit calls a few libc functions Android 9 lacks (`statx`, ...). `wpe-patch/compat/askly_compat.c`
+provides stand-ins and `tools/api28_fix.py` links them in. The same step checks every native symbol and
+FAILS THE BUILD EARLY (a few minutes in) if something else is missing; the list is on the run's **Summary** page.
+It also reports whether OPFS code is present inside WebKit.
 
 ### If OPFS is not available
 Run in the page: `typeof navigator.storage.getDirectory` (must be `"function"`). Also look in
