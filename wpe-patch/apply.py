@@ -44,9 +44,7 @@ replace_once(
 replace_once(
     page,
     "} // namespace\n",
-    """// Askly: switch on every WebKit feature flag that has "FileSystem" in its name
-// (File System Access / Origin Private File System). Flags that are already part of
-// the stable feature set are not listed by WebKit and are left alone.
+    """// Askly: switch on the WebKit feature flags that make up OPFS (File System Access, Storage API, AccessHandle).
 void enableFileSystemFeatures(WebKitWebView* webView)
 {
     WebKitSettings* settings = webkit_web_view_get_settings(webView);
@@ -56,7 +54,14 @@ void enableFileSystemFeatures(WebKitWebView* webView)
     for (gsize i = 0; i < count; ++i) {
         WebKitFeature* feature = webkit_feature_list_get(features, i);
         const char* identifier = webkit_feature_get_identifier(feature);
-        if (identifier == nullptr || strcasestr(identifier, "FileSystem") == nullptr)
+        if (identifier == nullptr)
+            continue;
+        // OPFS needs ALL of these (every one is off by default outside Apple platforms in 2.42):
+        //   FileSystemAccess -> navigator.storage.getDirectory() and the file/directory handles
+        //   StorageAPI       -> navigator.storage itself (StorageManager); without it OPFS does not exist
+        //   AccessHandle     -> createSyncAccessHandle() (what SQLite-wasm and most OPFS apps use)
+        if (strcasestr(identifier, "FileSystemAccess") == nullptr && strcasestr(identifier, "StorageAPI") == nullptr
+            && strcasestr(identifier, "AccessHandle") == nullptr)
             continue;
         ++matched;
         Logging::logDebug("Askly: feature %s was %s, enabling", identifier,

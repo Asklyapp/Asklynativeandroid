@@ -98,3 +98,10 @@ Android 9+. The workflow fails if neither route is in the build.
 functions. `tools/weaken_missing.py` then lists every remaining function the prebuilt libraries need that
 Android 9 lacks (see the build summary / `weak-symbols.txt`) and marks them optional so loading never fails
 on them; only an actual call to one of them would crash.
+
+## OPFS on WebKit 2.42.1
+In 2.42 three WebKit settings are needed and all are OFF by default outside Apple platforms:
+`StorageAPIEnabled` (creates `navigator.storage`), `FileSystemAccessEnabled` (`getDirectory()` + handles)
+and `AccessHandleEnabled` (`createSyncAccessHandle()`, workers only). `wpe-patch/apply.py` switches all three on.
+2.42 has no `createWritable()`; write through `createSyncAccessHandle()` inside a Worker.
+Check in the page: `typeof navigator.storage?.getDirectory` should be `"function"`.
