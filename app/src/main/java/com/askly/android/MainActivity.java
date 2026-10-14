@@ -17,7 +17,9 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.MotionEvent;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -107,6 +109,25 @@ public class MainActivity extends Activity implements AppController.Listener {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && webView != null) webView.requestFocus();
+    }
+
+    /** Called from bridge.js when a text field in the page gets / loses focus. */
+    private void setKeyboard(boolean show) {
+        if (webView == null) return;
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm == null) return;
+        if (show) {
+            webView.requestFocus();
+            imm.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT);
+        } else {
+            imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (controller != null) controller.onForeground();
@@ -154,6 +175,16 @@ public class MainActivity extends Activity implements AppController.Listener {
             // The engine keeps its data (cookies, IndexedDB, OPFS...) in the app's data directory,
             // shared by every view, so it survives restarts.
             webView = new WPEView(this);
+            // The keyboard only appears for a view that has focus. Without this the web view never
+            // takes focus and the system ignores the engine's request to show the keyboard.
+            webView.setFocusable(true);
+            webView.setFocusableInTouchMode(true);
+            webView.setOnTouchListener(new View.OnTouchListener() {
+                public boolean onTouch(View v, MotionEvent ev) {
+                    if (ev.getAction() == MotionEvent.ACTION_DOWN && !v.hasFocus()) v.requestFocus();
+                    return false; // keep handling the touch normally
+                }
+            });
             webHolder.addView(webView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             return true;
@@ -169,6 +200,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         if (!pageLoaded || forceReload) {
             String url = "http://" + AppConfig.LOCAL_HOST + ":" + localPort() + entryPath;
             webView.loadUrl(url);
+            webView.requestFocus();
             pageLoaded = true;
         }
         forceReload = false;
@@ -227,6 +259,8 @@ public class MainActivity extends Activity implements AppController.Listener {
                         haptics.play(m.optJSONArray("pattern"));
                     } else if (type.equals("setSystemBars")) {
                         handleSetSystemBars(m);
+                    } else if (type.equals("keyboard")) {
+                        setKeyboard(m.optBoolean("show", false));
                     } else if (type.equals("pickFiles")) {
                         pickFiles(m.optBoolean("multiple", false), m.optString("accept", ""));
                     }

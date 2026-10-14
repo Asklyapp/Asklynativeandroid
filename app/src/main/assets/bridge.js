@@ -9,6 +9,29 @@
 
   var TOKEN = "__ASKLY_TOKEN__";
 
+  // Keyboard: tell the app when a text field gets / loses focus so it can show / hide the keyboard.
+  (function () {
+    function editable(el) {
+      if (!el || el.nodeType !== 1) return false;
+      var t = el.tagName;
+      if (t === "TEXTAREA") return !el.readOnly && !el.disabled;
+      if (t === "INPUT") {
+        var ty = (el.type || "text").toLowerCase();
+        if (/^(button|submit|reset|checkbox|radio|file|image|range|color|hidden)$/.test(ty)) return false;
+        return !el.readOnly && !el.disabled;
+      }
+      return !!el.isContentEditable;
+    }
+    document.addEventListener("focusin", function (e) {
+      if (editable(e.target)) send({ type: "keyboard", show: true });
+    }, true);
+    document.addEventListener("focusout", function () {
+      setTimeout(function () {
+        if (!editable(document.activeElement)) send({ type: "keyboard", show: false });
+      }, 150);
+    }, true);
+  })();
+
   // Every same-origin worker script is requested with ?__fsw=TOKEN so the local server can
   // prepend fs-shim.js (working createSyncAccessHandle backed by real device storage).
   (function () {
