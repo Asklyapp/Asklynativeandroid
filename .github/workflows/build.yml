@@ -99,6 +99,35 @@ jobs:
           ./gradlew :wpe:assembleRelease --no-daemon --stacktrace -x installGitHook -x installQATools
           find wpe/build/outputs/aar -name '*.aar' -print
 
+      # Fails the build (instead of shipping an APK that crashes on the phone) unless statx is provided.
+      - name: Verify statx is covered in the AAR
+        run: |
+          set -e
+          BIN="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          AAR=$(find wpe-android/wpe/build/outputs/aar -name '*.aar' | head -n 1)
+          rm -rf chk && mkdir chk && unzip -q -o "$AAR" 'jni/arm64-v8a/*' -d chk
+          L=chk/jni/arm64-v8a
+          ls "$L"
+          echo "--- libWPEWebKit NEEDED / undefined statx:"
+          "$BIN/llvm-readelf" -d "$L"/libWPEWebKit-1.0_3.so | grep NEEDED || true
+          "$BIN/llvm-readelf" --dyn-syms --wide "$L"/libWPEWebKit-1.0_3.so | grep -w statx || echo "(no statx reference)"
+          echo "--- who DEFINES statx:"
+          FOUND=0
+          for lib in "$L"/*.so; do
+            if "$BIN/llvm-readelf" --dyn-syms --wide "$lib" | awk '$7!="UND" && $8 ~ /^statx(@|$)/ {f=1} END{exit !f}'; then
+              echo "defined in $(basename "$lib")"; FOUND=1
+            fi
+          done
+          [ "$FOUND" = 1 ] || { echo "::error::No library in the AAR defines statx"; exit 1; }
+          echo "--- libraries that still use statx and are NOT covered by the shim:"
+          BAD=0
+          for lib in "$L"/*.so; do
+            if "$BIN/llvm-readelf" --dyn-syms --wide "$lib" | awk '$7=="UND" && $8 ~ /^statx(@|$)/ {f=1} END{exit !f}'; then
+              if "$BIN/llvm-readelf" -d "$lib" | grep -q 'libstatx_compat.so'; then echo "ok (patchelf): $(basename "$lib")"
+              else echo "relies on libWPEAndroidCommon: $(basename "$lib")"; fi
+            fi
+          done
+
       - name: Copy AAR into the app
         run: |
           AAR=$(find wpe-android/wpe/build/outputs/aar -name 'wpe-release.aar' | head -n 1)
@@ -124,6 +153,15 @@ jobs:
 
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify statx in the final APK
+        run: |
+          set -e
+          BIN="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          rm -rf apkchk && mkdir apkchk && unzip -q -o app/build/outputs/apk/release/app-release.apk 'lib/arm64-v8a/*' -d apkchk
+          "$BIN/llvm-readelf" --dyn-syms --wide apkchk/lib/arm64-v8a/libWPEAndroidCommon.so | awk '$7!="UND" && $8 ~ /^statx(@|$)/ {f=1} END{exit !f}' \
+            && echo "APK OK: libWPEAndroidCommon.so defines statx" \
+            || { echo "::error::APK is missing the statx shim"; exit 1; }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

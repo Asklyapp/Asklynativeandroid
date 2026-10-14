@@ -89,4 +89,6 @@ colours you set.
 ## Android 9/10 and `statx`
 The prebuilt WebKit libraries call `statx()`, which Android only provides from 11. The workflow
 builds `wpe-patch/statx_compat.c` into `libstatx_compat.so` (fstat-based, no syscall) and adds it
-as a dependency of every library that needs it, so the engine loads on Android 9+.
+as a dependency of every library that needs it, and also compiles it into the wrapper's own
+`libWPEAndroidCommon.so` (loaded by the app and by the WebKit service processes), so the engine loads on
+Android 9+. The workflow fails if neither route is in the build.

@@ -90,6 +90,14 @@ replace_once(cmake, 'option(USE_CODE_TIDY "Use code static analysis on build" ON
 replace_once(cmake, 'option(USE_CODE_WARNINGS_AS_ERRORS "Use code warnings as errors" ON)',
              'option(USE_CODE_WARNINGS_AS_ERRORS "Use code warnings as errors" OFF)')
 
+# 3b. statx() compatibility: build the shim INTO the wrapper's own common library, which every
+#     entry library (browser process and the WebKit service processes) depends on. The prebuilt
+#     libWPEWebKit then finds statx() there on Android < 11. (The workflow also patchelf's the shim
+#     into the prebuilt libraries as a second route.)
+shutil.copy(here / "statx_compat.c", root / "wpe/src/main/cpp/Common/statx_compat.c")
+replace_once(cmake, "Common/JNI/JNIEnv.cpp Common/JNI/JNIString.cpp)",
+             "Common/JNI/JNIEnv.cpp Common/JNI/JNIString.cpp\n                                    Common/statx_compat.c)")
+
 # 4. library minSdk
 replace_once(root / "wpe/build.gradle", "minSdk 31", "minSdk 28")
 
