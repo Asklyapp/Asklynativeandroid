@@ -83,6 +83,15 @@ jobs:
             fi
           done
 
+      # Any other function the WebKit libraries need that old Android lacks would stop the app with
+      # "cannot locate symbol ..." one error per 30-minute build. This prints ALL of them at once and
+      # marks them optional (weak) so the libraries still load; only a real call to one would fail.
+      - name: Make remaining unavailable symbols optional
+        run: |
+          python3 tools/weaken_missing.py "$ANDROID_HOME/ndk/$NDK_VERSION" \
+            wpe-android/wpe/src/main/jniLibs/arm64-v8a | tee weak-symbols.txt
+          { echo '### Symbols Android 9 lacks (made optional)'; echo '```'; cat weak-symbols.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       # Does every native library only use things Android 9 has? Also looks for OPFS inside WebKit.
       - name: Check Android 9 compatibility of the WebKit binaries
         run: |
@@ -175,5 +184,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android9-check
-          path: android9-check.txt
+          path: |
+            android9-check.txt
+            weak-symbols.txt
           if-no-files-found: ignore

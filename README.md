@@ -92,3 +92,9 @@ builds `wpe-patch/statx_compat.c` into `libstatx_compat.so` (fstat-based, no sys
 as a dependency of every library that needs it, and also compiles it into the wrapper's own
 `libWPEAndroidCommon.so` (loaded by the app and by the WebKit service processes), so the engine loads on
 Android 9+. The workflow fails if neither route is in the build.
+
+## Other missing functions (`memfd_create`, ...)
+`wpe-patch/statx_compat.c` also provides `memfd_create`, `pthread_cond_clockwait` and a few more Android 11
+functions. `tools/weaken_missing.py` then lists every remaining function the prebuilt libraries need that
+Android 9 lacks (see the build summary / `weak-symbols.txt`) and marks them optional so loading never fails
+on them; only an actual call to one of them would crash.
