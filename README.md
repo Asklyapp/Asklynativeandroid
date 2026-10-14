@@ -15,10 +15,9 @@ The workflow checks out `Igalia/wpe-android` at a pinned commit (2.42.1 era), pa
 `wpe-patch/apply.py`, downloads Igalia's prebuilt WebKit 2.42.1 binaries, builds `wpeview.aar`,
 then builds this app against it. Nothing heavy is compiled on the runner.
 
-The prebuilt WebKit calls a few libc functions Android 9 lacks (`statx`, ...). `wpe-patch/compat/askly_compat.c`
-provides stand-ins and `tools/api28_fix.py` links them in. The same step checks every native symbol and
-FAILS THE BUILD EARLY (a few minutes in) if something else is missing; the list is on the run's **Summary** page.
-It also reports whether OPFS code is present inside WebKit.
+Every run also checks the prebuilt libraries (`tools/check_api28.py`): that all their native symbols
+exist on API 28, and that OPFS code is present inside WebKit. Read it in the run's **Summary** page
+(or the `android9-check` artifact). **Look at it after the first build.**
 
 ### If OPFS is not available
 Run in the page: `typeof navigator.storage.getDirectory` (must be `"function"`). Also look in
@@ -86,3 +85,8 @@ colours you set.
 - Rendering uses `RendererFallback` (EGL/GLES, one full-screen quad per frame), not Igalia's ASurfaceControl path.
 - No crash/kill callbacks, so the page is not auto-reloaded if the web process dies.
 - To check OPFS, run in the page: `typeof navigator.storage.getDirectory` (should be `"function"`).
+
+## Android 9/10 and `statx`
+The prebuilt WebKit libraries call `statx()`, which Android only provides from 11. The workflow
+builds `wpe-patch/statx_compat.c` into `libstatx_compat.so` (fstat-based, no syscall) and adds it
+as a dependency of every library that needs it, so the engine loads on Android 9+.

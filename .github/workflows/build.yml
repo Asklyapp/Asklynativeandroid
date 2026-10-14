@@ -64,21 +64,32 @@ jobs:
         working-directory: wpe-android
         run: python3 tools/scripts/bootstrap.py -a arm64 -v "$WPE_WEBKIT_VERSION"
 
-      # Android 9 lacks a few libc functions the prebuilt WebKit calls (statx, memfd_create, ...).
-      # Build stand-ins, make the WebKit libraries depend on them, and FAIL FAST (before the long
-      # build) if anything else is still missing.
-      - name: Android 9 compatibility (shim + check)
+      # The prebuilt WebKit calls statx(), which Android only has from 11 (API 30). Build a tiny
+      # shim that provides it and make every library that uses statx depend on the shim.
+      - name: Add statx compatibility shim
         run: |
-          sudo apt-get install -y patchelf
-          NDKBIN="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          set -e
+          BIN="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
           JNI=wpe-android/wpe/src/main/jniLibs/arm64-v8a
-          "$NDKBIN/aarch64-linux-android28-clang" -shared -fPIC -O2 -Wall \
-            -Wl,-soname,libaskly_compat.so -o "$JNI/libaskly_compat.so" wpe-patch/compat/askly_compat.c
-          set +e
-          python3 tools/api28_fix.py "$ANDROID_HOME/ndk/$NDK_VERSION" "$JNI" "$JNI/libaskly_compat.so" | tee android9-check.txt
-          RC=${PIPESTATUS[0]}
+          sudo apt-get install -y patchelf
+          "$BIN/aarch64-linux-android28-clang" -shared -fPIC -O2 -Wl,-soname,libstatx_compat.so \
+            -o "$JNI/libstatx_compat.so" wpe-patch/statx_compat.c
+          "$BIN/llvm-strip" --strip-unneeded "$JNI/libstatx_compat.so"
+          for lib in "$JNI"/*.so; do
+            [ "$(basename "$lib")" = libstatx_compat.so ] && continue
+            if "$BIN/llvm-readelf" --dyn-syms --wide "$lib" | awk '$7=="UND" && $8 ~ /^statx(@|$)/ {f=1} END{exit !f}'; then
+              echo "Patching $(basename "$lib")"
+              patchelf --add-needed libstatx_compat.so "$lib"
+            fi
+          done
+
+      # Does every native library only use things Android 9 has? Also looks for OPFS inside WebKit.
+      - name: Check Android 9 compatibility of the WebKit binaries
+        run: |
+          python3 tools/check_api28.py "$ANDROID_HOME/ndk/$NDK_VERSION" \
+            wpe-android/wpe/src/main/jniLibs/arm64-v8a \
+            wpe-android/wpe/src/main/cpp/imported/lib/arm64-v8a | tee android9-check.txt
           { echo '### Android 9 check'; echo '```'; cat android9-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $RC
 
       - name: Build wpe AAR
         working-directory: wpe-android
