@@ -1,0 +1,5 @@
+build/
+.gradle/
+local.properties
+wpe-android/
+app/libs/*.aar
