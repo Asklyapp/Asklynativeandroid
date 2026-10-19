@@ -122,6 +122,15 @@ final class LocalServer {
             String path = Uri.decode(target);
             if (path == null || path.isEmpty()) path = "/";
 
+            // Device push token for the web app (same-origin, loopback only).
+            if (path.equals("/__native/push-token")) {
+                String t = PushTokenStore.get();
+                String json = "{\"token\":" + (t == null ? "null" : "\"" + t + "\"") + "}";
+                respond(out, 200, "OK", "application/json; charset=utf-8",
+                        json.getBytes(StandardCharsets.UTF_8), headOnly);
+                return;
+            }
+
             byte[] data = AssetStore.get().data(path);
             if (data == null) {
                 respond(out, 404, "Not Found", "text/plain", "Not found".getBytes(), headOnly);

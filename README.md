@@ -66,3 +66,8 @@ colours you set.
   `COEP: credentialless` instead of `require-corp`, so cross-origin images/scripts load
   while `crossOriginIsolated` (SharedArrayBuffer) still works.
 - In debuggable builds, remote debugging is on (`about:debugging` in desktop Firefox).
+
+## Push notifications (Firebase)
+`app/google-services.json` links the app to your Firebase project. The app gets a device token,
+the web app reads it from `/__native/push-token` and saves it as `fcm:<token>`, and the notify
+worker sends to it through FCM. Notifications are hidden while the app is open.

@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services'
 }
 
 // The GeckoView artifact + version are resolved by the GitHub workflow
@@ -59,4 +60,8 @@ android {
 
 dependencies {
     implementation "org.mozilla.geckoview:${geckoArtifact}:${geckoVersion}"
+
+    // Push notifications (Firebase Cloud Messaging)
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }

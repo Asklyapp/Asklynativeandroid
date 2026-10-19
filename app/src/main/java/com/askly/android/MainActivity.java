@@ -67,6 +67,10 @@ public class MainActivity extends Activity implements AppController.Listener {
     private static final String NOTIF_CHANNEL = "askly_web";
 
     private static GeckoRuntime sRuntime;
+    private static volatile boolean sVisible = false;
+
+    /** True while the app is on screen (used to skip notifications, like the service worker does). */
+    static boolean isVisible() { return sVisible; }
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -93,6 +97,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private boolean pageLoaded = false;
     private boolean canGoBack = false;
 
+    private GeckoResult<Integer> pendingNotifResult;
     private GeckoSession.PermissionDelegate.Callback pendingPermCallback;
     private boolean fullscreen = false;
 
@@ -118,6 +123,8 @@ public class MainActivity extends Activity implements AppController.Listener {
 
         AssetStore.init(this);
         ManifestStore.init(this);
+        PushTokenStore.init(this);
+        fetchPushToken();
         haptics = new Haptics(this);
 
         try {
@@ -137,6 +144,18 @@ public class MainActivity extends Activity implements AppController.Listener {
 
         controller = new AppController(this);
         controller.startUpOrSync();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        sVisible = true;
+    }
+
+    @Override
+    protected void onStop() {
+        sVisible = false;
+        super.onStop();
     }
 
     @Override
@@ -221,7 +240,7 @@ public class MainActivity extends Activity implements AppController.Listener {
                 if (sensitive && !isAppOrigin(perm.uri)) {
                     return GeckoResult.fromValue(Integer.valueOf(ContentPermission.VALUE_DENY));
                 }
-                if (t == PERMISSION_DESKTOP_NOTIFICATION) askNotificationPermission();
+                if (t == PERMISSION_DESKTOP_NOTIFICATION) return askNotificationPermission();
                 return GeckoResult.fromValue(Integer.valueOf(ContentPermission.VALUE_ALLOW));
             }
 
@@ -293,6 +312,14 @@ public class MainActivity extends Activity implements AppController.Listener {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_NOTIF && pendingNotifResult != null) {
+            boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            pendingNotifResult.complete(Integer.valueOf(ok
+                    ? GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+                    : GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY));
+            pendingNotifResult = null;
+            return;
+        }
         if (requestCode != REQ_PERMS || pendingPermCallback == null) return;
         boolean all = grantResults.length > 0;
         for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) all = false;
@@ -301,10 +328,30 @@ public class MainActivity extends Activity implements AppController.Listener {
         if (all) cb.grant(); else cb.reject();
     }
 
-    private void askNotificationPermission() {
+    /** Resolves ALLOW/DENY once the user answers Android's notification prompt (Android 13+). */
+    private GeckoResult<Integer> askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingNotifResult = new GeckoResult<>();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return pendingNotifResult;
+        }
+        return GeckoResult.fromValue(Integer.valueOf(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW));
+    }
+
+    /** Asks Firebase for this device's push token and stores it for the web app. */
+    private void fetchPushToken() {
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
+                    .addOnCompleteListener(task -> {
+                        if (task.isSuccessful() && task.getResult() != null) {
+                            PushTokenStore.save(MainActivity.this, task.getResult());
+                        } else {
+                            Log.w(TAG, "Could not get push token: " + task.getException());
+                        }
+                    });
+        } catch (Exception e) {
+            Log.w(TAG, "Firebase not available: " + e);
         }
     }
 
@@ -325,7 +372,7 @@ public class MainActivity extends Activity implements AppController.Listener {
                 Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
                         ? new Notification.Builder(MainActivity.this, NOTIF_CHANNEL)
                         : new Notification.Builder(MainActivity.this);
-                b.setSmallIcon(android.R.drawable.ic_dialog_info)
+                b.setSmallIcon(R.drawable.ic_stat_askly)
                         .setContentTitle(n.title)
                         .setContentText(n.text)
                         .setContentIntent(pi)
