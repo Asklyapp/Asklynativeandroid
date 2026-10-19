@@ -2,25 +2,26 @@ plugins {
     id 'com.android.application'
 }
 
-// The WPE WebKit library (wpeview.aar) is built by the GitHub workflow
-// (see .github/workflows/build.yml) and copied into app/libs/ before this runs.
-if (!file('libs/wpeview.aar').exists()) {
-    throw new GradleException('app/libs/wpeview.aar is missing. Build through the GitHub workflow, which builds it from Igalia/wpe-android (patched by wpe-patch/apply.py).')
+// The GeckoView artifact + version are resolved by the GitHub workflow
+// (see .github/workflows/build.yml) and passed in as env vars.
+def geckoArtifact = System.getenv('GECKO_ARTIFACT') ?: 'geckoview-arm64-v8a'
+def geckoVersion  = System.getenv('GECKO_VERSION')  ?: ''
+if (geckoVersion.isEmpty()) {
+    throw new GradleException('GECKO_VERSION is not set. Build through the GitHub workflow, or export GECKO_ARTIFACT and GECKO_VERSION.')
 }
 
 android {
     namespace 'com.askly.android'
-    compileSdk 37
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.askly.android'
-        // WPE WebKit 2.42 (patched with a GLES renderer, see wpe-patch/) runs on Android 9 (API 28) or newer.
-        minSdk 28
+        minSdk 26
         targetSdk 35
         versionCode 1
         versionName '1.0'
 
-        // 64-bit ARM only.
+        // 64-bit ARM only: keeps the APK as small as GeckoView allows.
         ndk { abiFilters 'arm64-v8a' }
     }
 
@@ -57,6 +58,5 @@ android {
 }
 
 dependencies {
-    implementation files('libs/wpeview.aar')
-    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation "org.mozilla.geckoview:${geckoArtifact}:${geckoVersion}"
 }

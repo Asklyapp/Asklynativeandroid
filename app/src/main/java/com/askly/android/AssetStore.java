@@ -57,6 +57,12 @@ final class AssetStore {
 
     private File fileFor(String path) { return new File(dir, safeFilename(path)); }
 
+    /** The file on disk for a path, or null if it isn't downloaded. */
+    File fileIfExists(String path) {
+        File f = fileFor(path);
+        return f.isFile() ? f : null;
+    }
+
     boolean hasFile(String path) { return fileFor(path).isFile(); }
 
     /** Contents of a downloaded file, or null if missing. */
