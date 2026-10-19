@@ -22,6 +22,17 @@ final class PushTokenStore {
         prefs(c).edit().putString("fcmToken", token).apply();
     }
 
+    /** False on phones without Google Play Services (e.g. Huawei): FCM push cannot work there. */
+    static boolean supported() {
+        if (app == null) return true;
+        try {
+            app.getPackageManager().getPackageInfo("com.google.android.gms", 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static volatile String lastError;
     static void setError(String e) { lastError = e; }
     static String error() { return lastError; }

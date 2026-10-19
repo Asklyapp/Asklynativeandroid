@@ -127,6 +127,7 @@ final class LocalServer {
                 String t = PushTokenStore.get();
                 String e = PushTokenStore.error();
                 String json = "{\"token\":" + (t == null ? "null" : "\"" + t + "\"")
+                        + ",\"supported\":" + PushTokenStore.supported()
                         + ",\"error\":" + (e == null ? "null" : "\"" + e.replace("\\", "\\\\").replace("\"", "'") + "\"") + "}";
                 respond(out, 200, "OK", "application/json; charset=utf-8",
                         json.getBytes(StandardCharsets.UTF_8), headOnly);
