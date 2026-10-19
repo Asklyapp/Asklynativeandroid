@@ -22,6 +22,10 @@ final class PushTokenStore {
         prefs(c).edit().putString("fcmToken", token).apply();
     }
 
+    private static volatile String lastError;
+    static void setError(String e) { lastError = e; }
+    static String error() { return lastError; }
+
     /** Latest token, or null if Firebase hasn't produced one yet. */
     static String get() {
         return app == null ? null : prefs(app).getString("fcmToken", null);

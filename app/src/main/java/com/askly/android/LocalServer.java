@@ -125,7 +125,9 @@ final class LocalServer {
             // Device push token for the web app (same-origin, loopback only).
             if (path.equals("/__native/push-token")) {
                 String t = PushTokenStore.get();
-                String json = "{\"token\":" + (t == null ? "null" : "\"" + t + "\"") + "}";
+                String e = PushTokenStore.error();
+                String json = "{\"token\":" + (t == null ? "null" : "\"" + t + "\"")
+                        + ",\"error\":" + (e == null ? "null" : "\"" + e.replace("\\", "\\\\").replace("\"", "'") + "\"") + "}";
                 respond(out, 200, "OK", "application/json; charset=utf-8",
                         json.getBytes(StandardCharsets.UTF_8), headOnly);
                 return;

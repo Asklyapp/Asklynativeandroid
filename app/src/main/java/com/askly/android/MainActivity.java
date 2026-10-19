@@ -340,17 +340,36 @@ public class MainActivity extends Activity implements AppController.Listener {
     }
 
     /** Asks Firebase for this device's push token and stores it for the web app. */
-    private void fetchPushToken() {
+    private void fetchPushToken() { fetchPushToken(0); }
+
+    private void fetchPushToken(final int attempt) {
         try {
+            // Huawei phones sold since 2019 have no Google Play Services, and FCM cannot work without it.
+            int gms = com.google.android.gms.common.GoogleApiAvailability.getInstance()
+                    .isGooglePlayServicesAvailable(this);
+            if (gms != com.google.android.gms.common.ConnectionResult.SUCCESS) {
+                String msg = "Google Play Services unavailable (code " + gms + "): FCM cannot issue a token on this device";
+                PushTokenStore.setError(msg);
+                Log.w(TAG, msg);
+                return;
+            }
             com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken()
                     .addOnCompleteListener(task -> {
                         if (task.isSuccessful() && task.getResult() != null) {
+                            PushTokenStore.setError(null);
                             PushTokenStore.save(MainActivity.this, task.getResult());
                         } else {
-                            Log.w(TAG, "Could not get push token: " + task.getException());
+                            String msg = "getToken failed: " + task.getException();
+                            PushTokenStore.setError(msg);
+                            Log.w(TAG, msg);
+                            if (attempt < 5) {
+                                new android.os.Handler(android.os.Looper.getMainLooper())
+                                        .postDelayed(() -> fetchPushToken(attempt + 1), 5000L * (attempt + 1));
+                            }
                         }
                     });
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            PushTokenStore.setError("Firebase not available: " + e);
             Log.w(TAG, "Firebase not available: " + e);
         }
     }
