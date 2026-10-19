@@ -345,10 +345,15 @@ public class MainActivity extends Activity implements AppController.Listener {
     private void fetchPushToken(final int attempt) {
         try {
             // Huawei phones sold since 2019 have no Google Play Services, and FCM cannot work without it.
-            int gms = com.google.android.gms.common.GoogleApiAvailability.getInstance()
-                    .isGooglePlayServicesAvailable(this);
-            if (gms != com.google.android.gms.common.ConnectionResult.SUCCESS) {
-                String msg = "Google Play Services unavailable (code " + gms + "): FCM cannot issue a token on this device";
+            boolean hasGms;
+            try {
+                getPackageManager().getPackageInfo("com.google.android.gms", 0);
+                hasGms = true;
+            } catch (PackageManager.NameNotFoundException nf) {
+                hasGms = false;
+            }
+            if (!hasGms) {
+                String msg = "Google Play Services not installed: FCM cannot issue a token on this device";
                 PushTokenStore.setError(msg);
                 Log.w(TAG, msg);
                 return;
