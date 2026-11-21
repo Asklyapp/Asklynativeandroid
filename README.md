@@ -8,7 +8,8 @@ the same engine with OPFS, no matter what WebView the phone has.
 ## Build
 Upload this folder to a GitHub repo (keep the `.github` folder). The build starts
 automatically on push, or go to **Actions → Build Android APK → Run workflow**.
-Download the APK from the finished run (**Artifacts → AsklyAndroid-apk**).
+Each successful build is published as a **GitHub Release** (repo page → **Releases** on the right).
+Download the APK from there; it does not use up Actions artifact storage.
 Keep the repo **private**: the signing key is included so every build installs as an
 update over the last one.
 
