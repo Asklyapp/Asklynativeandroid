@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.net.Uri;
 
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -22,7 +24,10 @@ import java.util.Map;
  */
 public class AsklyMessagingService extends FirebaseMessagingService {
 
-    static final String CHANNEL_ID = "askly_messages";
+    // Android locks a channel's sound after it is first created, so the custom sound
+    // lives on a NEW channel id. The old "askly_messages" channel is removed below.
+    static final String CHANNEL_ID = "askly_messages_v2";
+    private static final String OLD_CHANNEL_ID = "askly_messages";
     private static final String TAG = "message-notification";
 
     @Override
@@ -63,8 +68,18 @@ public class AsklyMessagingService extends FirebaseMessagingService {
 
     static void ensureChannel(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.deleteNotificationChannel(OLD_CHANNEL_ID);
+        if (nm.getNotificationChannel(CHANNEL_ID) != null) return;
+
+        Uri sound = Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.askly_notification);
+        AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+
         NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Messages", NotificationManager.IMPORTANCE_HIGH);
         ch.enableVibration(true);
+        ch.setSound(sound, attrs);
         nm.createNotificationChannel(ch);
     }
 }
