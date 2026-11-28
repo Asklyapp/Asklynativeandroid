@@ -555,7 +555,7 @@ body {
 .screen {
     display: none;
     min-height: 100vh;
-    min-height: 100dvh;
+    min-height: 100vh;
     width: 100%;
     height: 100%;
     overflow: hidden;
@@ -1445,7 +1445,7 @@ body.light-mode .ios-title{
 
 .app-container {
     display: flex;
-    height: 100dvh;
+    height: 100vh;
     width: 100%;
     margin: 0;
     position: relative;
@@ -8798,7 +8798,7 @@ background: linear-gradient(
         .sv-feed-card {
             position: relative;
             width: 100%;
-            height: 100dvh;
+            height: 100vh;
             scroll-snap-align: start;
             scroll-snap-stop: always;
             overflow: hidden;
@@ -11815,7 +11815,7 @@ body.light-mode .mentioned-card { background: #fff; color: #000; }
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     max-height: 300px;                              /* fallback */
-    max-height: max(180px, calc(100dvh - 470px));
+    max-height: max(180px, calc(100vh - 470px));
     padding-bottom: 8px;
 }
 .interest-cat {
@@ -12279,7 +12279,7 @@ body.light-mode .custom-alert-check { color: rgba(0, 0, 0, 0.7); }
 }
 .gal-track::-webkit-scrollbar { display: none; }
 .gal-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; padding: 0 4px; }
-.gal-card { width: 100%; max-width: min(360px, calc(100dvh - 360px)); margin: 0 auto; }
+.gal-card { width: 100%; max-width: min(360px, calc(100vh - 360px)); margin: 0 auto; }
 
 .gal-img {
     position: relative;
@@ -13170,7 +13170,7 @@ body.light-mode .msg-sticker-btn { color: rgba(60, 60, 67, 0.6); }
 }
 .stk-sheet.stk-open { transform: none; }
 /* Search tapped: the sheet goes full screen. */
-.stk-sheet.stk-full { height: 100dvh; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+.stk-sheet.stk-full { height: 100vh; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
 
 body.light-mode .stk-sheet {
     background: rgba(242, 242, 247, 0.97);
@@ -13713,3 +13713,10 @@ body.light-mode #finderScreen { --f-bg: #fff; --f-field: #efefef; --f-text: #000
 
 #finderScreen .finder-field-spinner { flex: none; display: block; }
 #finderScreen .finder-field-spinner[hidden] { display: none; }
+
+
+/* ═══ ANDROID APP: BOTTOM SPACER ═══
+   The app runs full screen under the system navigation bar and reports its height as
+   --native-nav-bottom (0px outside the app, and 0px while the keyboard is open). */
+.app-container { height: calc(100vh - var(--native-nav-bottom, 0px)); }
+.screen { min-height: calc(100dvh - var(--native-nav-bottom, 0px)); }

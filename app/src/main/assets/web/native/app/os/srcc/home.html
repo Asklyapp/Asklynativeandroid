@@ -159,14 +159,24 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#000000">
-    <!-- Android app: bottom spacer. The app reports the nav bar height (--native-nav-bottom, 0px
-         elsewhere / while the keyboard is open); the page reserves that space itself. -->
+    <!-- Android app: bottom spacer. The app only REPORTS the nav bar height (--native-nav-bottom,
+         0px outside the app and while the keyboard is open). The page pins itself to the visible
+         area: body is fixed from the top down to that height, so nothing can scroll or sit under
+         the buttons. (transform makes body the containing block for position:fixed children.) -->
     <style>
-      .app-container { height: calc(100dvh - var(--native-nav-bottom, 0px)); }
-      .screen { min-height: calc(100dvh - var(--native-nav-bottom, 0px)); }
+      html.askly-android, html.askly-android body { overflow: hidden !important; overscroll-behavior: none; }
+      html.askly-android body {
+        position: fixed !important; top: 0; left: 0; right: 0;
+        bottom: var(--native-nav-bottom, 0px);
+        width: auto !important; height: auto !important; min-height: 0 !important;
+        transform: translateZ(0);
+      }
+      html.askly-android .app-container,
+      html.askly-android .screen { height: 100% !important; min-height: 0 !important; }
     </style>
     <script>
       (function () {
+        if (window.AsklyNativeKB) document.documentElement.classList.add('askly-android');
         function apply(i, kb) {
           if (!i) return;
           var st = document.documentElement.style;
