@@ -124,6 +124,14 @@ public class MainActivity extends Activity implements AppController.Listener {
         statusColor = prefs.getInt("statusColor", Color.BLACK);
         navColor = prefs.getInt("navColor", Color.BLACK);
 
+        // Android 11+: the window must never pan/resize for the keyboard (the web view stays still;
+        // the page lifts its own input from the keyboard height we send). IME insets are still
+        // delivered through WindowInsets.getInsets(ime()). Android 10 and older keep adjustResize
+        // from the manifest, because there the keyboard height only arrives through resizing.
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        }
+
         setupWindow();
         buildUi();
         setContentView(root);
