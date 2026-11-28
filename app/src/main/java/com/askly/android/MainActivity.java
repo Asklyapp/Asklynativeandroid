@@ -861,7 +861,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
         // 3-button navigation: never let the web view draw under the buttons. Some devices report
         // a too-small / zero bottom inset, so use the system's own nav bar height as a floor.
-        if (!fullscreen) navBottom = Math.max(navBottom, threeButtonNavHeight());
+        if (!fullscreen) navBottom = Math.max(navBottom, extraNavBottom(insets, imeBottom <= navBottom));
         // The web view keeps its full height: the keyboard opens OVER it, and the web app is told
         // how much it covers so it can lift the input itself.
         int covered = Math.max(0, imeBottom - navBottom);
@@ -875,14 +875,45 @@ public class MainActivity extends Activity implements AppController.Listener {
         sendKeyboardHeight(currentKbDp);
     }
 
+    /**
+     * The bottom bar can be under-reported (some phones / Android versions). Ask every source we
+     * have and take the largest: insets ignoring visibility, tappable area, the system's nav bar
+     * height for 3-button mode, a measured gap to the visible display frame, and a manual floor.
+     */
+    @SuppressWarnings("deprecation")
+    private int extraNavBottom(WindowInsets insets, boolean keyboardClosed) {
+        float density = getResources().getDisplayMetrics().density;
+        int best = Math.round(AppConfig.NAV_BAR_MIN_DP * density);
+        if (Build.VERSION.SDK_INT >= 30) {
+            best = Math.max(best, insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom);
+            best = Math.max(best, insets.getInsets(WindowInsets.Type.tappableElement()).bottom);
+        }
+        best = Math.max(best, threeButtonNavHeight());
+        if (keyboardClosed && root != null && root.getHeight() > 0) {
+            try {
+                android.graphics.Rect r = new android.graphics.Rect();
+                getWindow().getDecorView().getWindowVisibleDisplayFrame(r);
+                int[] loc = new int[2];
+                root.getLocationOnScreen(loc);
+                best = Math.max(best, loc[1] + root.getHeight() - r.bottom);
+            } catch (Exception ignored) {
+            }
+        }
+        Log.d(TAG, "nav bar bottom = " + best + "px");
+        return best;
+    }
+
     /** Height of the on-screen back/home/recents bar when 3-button (or 2-button) navigation is on, else 0. */
     private int threeButtonNavHeight() {
         try {
             int mode = android.provider.Settings.Secure.getInt(getContentResolver(), "navigation_mode", -1);
+            if (mode < 0) {
+                int mid = getResources().getIdentifier("config_navBarInteractionMode", "integer", "android");
+                if (mid > 0) mode = getResources().getInteger(mid);
+            }
             if (mode == 2) return 0;                                   // gesture navigation
             int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-            boolean has = id > 0 && mode >= 0;
-            return has ? getResources().getDimensionPixelSize(id) : 0;
+            return (id > 0 && mode >= 0) ? getResources().getDimensionPixelSize(id) : 0;
         } catch (Exception e) {
             return 0;
         }
@@ -950,7 +981,18 @@ public class MainActivity extends Activity implements AppController.Listener {
                 return insets;
             }
         });
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (b - t != ob - ot) v.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
+            }
+        });
         root.requestApplyInsets();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
     }
 
     private void showFatal(String msg) {

@@ -13,6 +13,12 @@ final class AppConfig {
     static final String FALLBACK_ENTRY_PATH = "/index.html";
 
     /**
+     * Minimum space (dp) kept free at the bottom for the system navigation bar. 0 = automatic.
+     * If the 3 buttons are ever still covered on some phone, set this to 48.
+     */
+    static final int NAV_BAR_MIN_DP = 0;
+
+    /**
      * GitHub repo that publishes the APK releases, as "owner/repo" (must be PUBLIC).
      * On every launch the app asks GitHub for the latest release and offers to download it.
      * Leave as "OWNER/REPO" to switch the update check off.
