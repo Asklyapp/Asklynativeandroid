@@ -903,10 +903,13 @@ public class MainActivity extends Activity implements AppController.Listener {
         // bottom bar; it reports the sizes and the page reserves the space itself (see
         // --native-nav-bottom). The keyboard opens OVER the view: covered = its height from the
         // bottom of the screen.
-        int rawNav = navBottom;
-        int covered = imeBottom > rawNav ? imeBottom : 0;
+        // WEB mode (default): the web view runs full screen under the nav bar and the page gets the
+        // size to reserve. NATIVE mode: the app itself keeps the web view above the nav bar.
+        boolean nativeSpacer = AppConfig.NATIVE_NAV_SPACER && !fullscreen;
+        int spacer = nativeSpacer ? navBottom : 0;
+        int covered = imeBottom > navBottom ? imeBottom - spacer : 0;
         statusSpacer.getLayoutParams().height = top;
-        navSpacer.getLayoutParams().height = 0;
+        navSpacer.getLayoutParams().height = spacer;
         statusSpacer.requestLayout();
         navSpacer.requestLayout();
         content.setPadding(0, 0, 0, 0);
@@ -914,7 +917,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         insTop = Math.round(top / density);
         insLeft = Math.round(left / density);
         insRight = Math.round(right / density);
-        insBottom = fullscreen ? 0 : Math.round(navBottom / density);
+        insBottom = (fullscreen || nativeSpacer) ? 0 : Math.round(navBottom / density);
         currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
     }

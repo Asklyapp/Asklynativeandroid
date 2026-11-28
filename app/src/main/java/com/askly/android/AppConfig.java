@@ -13,6 +13,13 @@ final class AppConfig {
     static final String FALLBACK_ENTRY_PATH = "/index.html";
 
     /**
+     * false = the web view runs full screen under the navigation bar; the app only REPORTS the bar
+     * height (--native-nav-bottom) and your page reserves the space.
+     * true  = the app keeps the web view above the navigation bar itself (page never sees it).
+     */
+    static final boolean NATIVE_NAV_SPACER = false;
+
+    /**
      * Minimum space (dp) kept free at the bottom for the system navigation bar. 0 = automatic.
      * If the 3 buttons are ever still covered on some phone, set this to 48.
      */
