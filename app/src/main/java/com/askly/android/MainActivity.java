@@ -41,6 +41,7 @@ import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
+import org.mozilla.geckoview.ScreenLength;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebNotification;
 import org.mozilla.geckoview.WebNotificationDelegate;
@@ -123,14 +124,6 @@ public class MainActivity extends Activity implements AppController.Listener {
         prefs = getSharedPreferences("askly", MODE_PRIVATE);
         statusColor = prefs.getInt("statusColor", Color.BLACK);
         navColor = prefs.getInt("navColor", Color.BLACK);
-
-        // Android 11+: the window must never pan/resize for the keyboard (the web view stays still;
-        // the page lifts its own input from the keyboard height we send). IME insets are still
-        // delivered through WindowInsets.getInsets(ime()). Android 10 and older keep adjustResize
-        // from the manifest, because there the keyboard height only arrives through resizing.
-        if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-        }
 
         setupWindow();
         buildUi();
@@ -255,6 +248,17 @@ public class MainActivity extends Activity implements AppController.Listener {
 
             // Downloads, including blob: / <a download> exports
             public void onExternalResponse(GeckoSession s, WebResponse response) { saveDownload(response); }
+        });
+
+        // The page itself must never scroll (only its inner lists do). If the engine ever moves the
+        // top-level page (e.g. to reveal a focused field above the keyboard), put it straight back.
+        session.setScrollDelegate(new GeckoSession.ScrollDelegate() {
+            public void onScrollChanged(GeckoSession s, int scrollX, int scrollY) {
+                if (scrollX != 0 || scrollY != 0) {
+                    s.getPanZoomController().scrollTo(ScreenLength.zero(), ScreenLength.zero(),
+                            GeckoSession.PanZoomController.SCROLL_BEHAVIOR_AUTO);
+                }
+            }
         });
 
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
