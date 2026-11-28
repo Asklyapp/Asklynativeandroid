@@ -2630,17 +2630,6 @@ if (IS_GECKO_ANDROID) {
 // header sliding up into the status bar. The page is NEVER supposed to scroll, so
 // pin it to 0 every frame while a field is focused, and instantly on every scroll
 // event (scroll events fire before the next paint, so the shift is never drawn).
-(function androidPageLock() {
-  if (!window.AsklyNativeKB) return;  // Android app only: if the document ever gets scrolled, put it back
-  const reset = () => {
-    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
-    const se = document.scrollingElement;
-    if (se && (se.scrollTop || se.scrollLeft)) { se.scrollTop = 0; se.scrollLeft = 0; }
-  };
-  window.addEventListener('scroll', reset, { passive: true });
-  document.addEventListener('focusin', () => setTimeout(reset, 0));
-})();
-
 (function pageLock() {
   if (window.AsklyNativeKB) return;   // iOS-only page pinning
   const vv = window.visualViewport;

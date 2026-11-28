@@ -41,9 +41,9 @@ import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
+import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.PanZoomController;
 import org.mozilla.geckoview.ScreenLength;
-import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebNotification;
 import org.mozilla.geckoview.WebNotificationDelegate;
 import org.mozilla.geckoview.WebResponse;
@@ -252,7 +252,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         });
 
         // The page itself must never scroll (only its inner lists do). If the engine ever moves the
-        // top-level page (e.g. to reveal a focused field above the keyboard), put it straight back.
+        // top-level page to reveal a focused field, put it straight back.
         session.setScrollDelegate(new GeckoSession.ScrollDelegate() {
             public void onScrollChanged(GeckoSession s, int scrollX, int scrollY) {
                 if (scrollX != 0 || scrollY != 0) {
@@ -844,6 +844,9 @@ public class MainActivity extends Activity implements AppController.Listener {
                             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
+        // The keyboard must never resize or pan the window: Gecko then never sees it. The app measures it
+        // from the insets and tells the page instead.
+        if (Build.VERSION.SDK_INT >= 30) w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) {
@@ -924,9 +927,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         int spacer = nativeSpacer ? navBottom : 0;
         int covered = imeBottom > navBottom ? imeBottom - spacer : 0;
         statusSpacer.getLayoutParams().height = top;
-        // The keyboard no longer floats over the view: the web view is shrunk by the keyboard height and
-        // Firefox itself keeps the focused field in view (interactive-widget=resizes-content).
-        navSpacer.getLayoutParams().height = spacer + covered;
+        navSpacer.getLayoutParams().height = spacer;
         statusSpacer.requestLayout();
         navSpacer.requestLayout();
         content.setPadding(0, 0, 0, 0);
@@ -934,10 +935,8 @@ public class MainActivity extends Activity implements AppController.Listener {
         insTop = Math.round(top / density);
         insLeft = Math.round(left / density);
         insRight = Math.round(right / density);
-        // While the keyboard is open it covers the nav bar, so there is nothing to reserve at the bottom.
-        insBottom = (fullscreen || nativeSpacer || covered > 0) ? 0 : Math.round(navBottom / density);
-        // Page gets 0: the engine already resizes for the keyboard, so the page must not lift anything.
-        currentKbDp = 0;
+        insBottom = (fullscreen || nativeSpacer) ? 0 : Math.round(navBottom / density);
+        currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
     }
 

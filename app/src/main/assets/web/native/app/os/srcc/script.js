@@ -27572,13 +27572,12 @@ overlay.style.cssText = `
         const ua = navigator.userAgent || '';
         const isApple = /iPhone|iPad|iPod/i.test(ua) ||
             (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
-        // Android app (GeckoView): no kbengine at all - the app shrinks the web view for the keyboard and
-        // Firefox keeps the focused field in view (interactive-widget=resizes-content, set below).
+        // Android app (GeckoView): keyboard height comes from the app, kbengine lifts the input.
         const isNativeKbApp = !!window.AsklyNativeKB;
         const isAndroidFirefox = /Android/i.test(ua) &&
             (/Firefox\//i.test(ua) || (typeof _isAndroidApp === 'function' && _isAndroidApp()));
 
-        if (isApple) {
+        if (isApple || isNativeKbApp) {
             fetch('/native/kbengine.js')
                 .then(response => response.text())
                 .then(code => (new Function(code))())
