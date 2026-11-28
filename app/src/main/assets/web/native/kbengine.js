@@ -550,9 +550,9 @@ if (IS_GECKO_ANDROID) {
        it tries to reveal the focused field. body is position:relative so it stays
        the containing block for the absolutely positioned soft keyboard. Only
        #chatMessages and other inner scrollers scroll. */
-    html { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    ${window.AsklyNativeKB ? '' : `html { height: 100%; overflow: hidden; overscroll-behavior: none; }
     body { position: relative; width: 100%; height: 100%; margin: 0;
-           overflow: hidden; overscroll-behavior: none; }
+           overflow: hidden; overscroll-behavior: none; }`}
     #chatMessages { overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: 0 !important; }
     #chatMessages > * { flex-shrink: 0 !important; }
     /* Bottom room is a REAL flex item, not padding. Padding on a flex scroll
@@ -601,6 +601,7 @@ function invisibleFocus(el, opts, fade = '0.50s') {
 }
 
 HTMLElement.prototype.focus = function (opts) {
+  if (window.AsklyNativeKB) return nativeFocus.call(this, opts);   // Android app: plain focus
   // Chat input on iOS: the REAL focus always goes to the proxy at the top.
   if (!internalFocus && !proxySwitching && useProxy() && (this === messageInput || proxyEligible(this))) {
     if (!(proxyFocused() && target === this)) focusProxy(undefined, this);
@@ -1797,7 +1798,7 @@ function liftOtherInput(input, kbHeight, rect) {
     container.style.transition = 'padding-bottom 0.25s ease-out';
     container.style.paddingBottom = extra > 0 ? `${basePad + extra}px` : '';
 
-    if (extra > 0) {
+    if (extra > 0 && !NATIVE_KB) {
       requestAnimationFrame(() => {
         input.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });
@@ -2134,6 +2135,7 @@ if (proxyEl) {
 // and wherever it goes on screen (clamped to the field, which scrolls at its edges), and it
 // stays where the finger is lifted.
 (function nativeFieldDrag() {
+  if (window.AsklyNativeKB) return;   // iOS-only
   const st = document.createElement('style');
   st.textContent = 'input[data-skb]:focus,textarea[data-skb]:focus,#messageInput:focus{touch-action:none}';
   document.head.appendChild(st);
@@ -2530,7 +2532,7 @@ chatMessages.addEventListener('touchstart', (e) => {
 }, { passive: true });
 
 chatMessages.addEventListener('touchmove', (e) => {
-  if (!chatFocused()) return;
+  if (NATIVE_KB || !chatFocused()) return;
   const deltaY = e.touches[0].clientY - touchStartY;
   isAtBottom = distFromBottom() < PIN_TOLERANCE;
 
@@ -2556,6 +2558,7 @@ chatMessages.addEventListener('touchend', () => {
 let wheelTimer = null;
 
 chatMessages.addEventListener('wheel', (e) => {
+  if (NATIVE_KB) return;
   if (isAtBottom && e.deltaY > 0) {
     e.preventDefault();
   }
@@ -2584,7 +2587,7 @@ document.addEventListener('focusout', (e) => {
 });
 
 document.addEventListener('touchmove', (e) => {
-  if (!keyboardOpen) return;
+  if (NATIVE_KB || !keyboardOpen) return;
 
   if (chatMessages.contains(e.target)) return;
 
@@ -2628,6 +2631,7 @@ if (IS_GECKO_ANDROID) {
 // pin it to 0 every frame while a field is focused, and instantly on every scroll
 // event (scroll events fire before the next paint, so the shift is never drawn).
 (function pageLock() {
+  if (window.AsklyNativeKB) return;   // iOS-only page pinning
   const vv = window.visualViewport;
   const fieldFocused = () => isTextField(document.activeElement);
   // iOS can also PAN the visual viewport (vv.offsetTop/Left) without scrolling the
