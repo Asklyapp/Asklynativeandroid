@@ -13713,10 +13713,3 @@ body.light-mode #finderScreen { --f-bg: #fff; --f-field: #efefef; --f-text: #000
 
 #finderScreen .finder-field-spinner { flex: none; display: block; }
 #finderScreen .finder-field-spinner[hidden] { display: none; }
-
-
-/* ═══ ANDROID APP: BOTTOM SPACER ═══
-   The app runs full screen under the system navigation bar and reports its height as
-   --native-nav-bottom (0px outside the app, and 0px while the keyboard is open). */
-.app-container { height: calc(100dvh - var(--native-nav-bottom, 0px)); }
-.screen { min-height: calc(100dvh - var(--native-nav-bottom, 0px)); }

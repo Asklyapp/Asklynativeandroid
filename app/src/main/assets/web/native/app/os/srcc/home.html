@@ -159,6 +159,25 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#000000">
+    <!-- Android app: bottom spacer. The app reports the nav bar height (--native-nav-bottom, 0px
+         elsewhere / while the keyboard is open); the page reserves that space itself. -->
+    <style>
+      .app-container { height: calc(100dvh - var(--native-nav-bottom, 0px)); }
+      .screen { min-height: calc(100dvh - var(--native-nav-bottom, 0px)); }
+    </style>
+    <script>
+      (function () {
+        function apply(i, kb) {
+          if (!i) return;
+          var st = document.documentElement.style;
+          st.setProperty('--native-nav-bottom', (kb ? 0 : (i.bottom || 0)) + 'px');
+          st.setProperty('--native-inset-bottom', (i.bottom || 0) + 'px');
+          st.setProperty('--native-inset-top', (i.top || 0) + 'px');
+        }
+        window.addEventListener('askly-native-insets', function (e) { apply(e.detail, e.detail && e.detail.keyboardOpen); });
+        if (window.AsklyNativeInsets) apply(window.AsklyNativeInsets, false);
+      })();
+    </script>
     <script>
     // Early theme: runs before first paint so there is no dark/light flash.
     (function () {
