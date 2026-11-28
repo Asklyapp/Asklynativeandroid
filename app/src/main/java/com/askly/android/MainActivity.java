@@ -41,6 +41,7 @@ import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
+import org.mozilla.geckoview.PanZoomController;
 import org.mozilla.geckoview.ScreenLength;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebNotification;
@@ -256,7 +257,7 @@ public class MainActivity extends Activity implements AppController.Listener {
             public void onScrollChanged(GeckoSession s, int scrollX, int scrollY) {
                 if (scrollX != 0 || scrollY != 0) {
                     s.getPanZoomController().scrollTo(ScreenLength.zero(), ScreenLength.zero(),
-                            GeckoSession.PanZoomController.SCROLL_BEHAVIOR_AUTO);
+                            PanZoomController.SCROLL_BEHAVIOR_AUTO);
                 }
             }
         });
