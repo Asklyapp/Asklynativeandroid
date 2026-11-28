@@ -20,6 +20,7 @@
   function store(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function wanted() {
     var f = param('softkb') || store('askly_softkb');
+    if (window.AsklyNativeKB) return false;          // Android app: the real keyboard + height from the app
     if (f === '0') return false;
     if (f === '1') return true;
     if (!Duo) return false;

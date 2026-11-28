@@ -81,6 +81,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private GeckoSession session;
     private volatile WebExtension.Port kbPort;   // app -> page channel (keyboard height)
     private int lastKbDp = -1;
+    private volatile int currentKbDp = 0;        // latest keyboard height, answered to the page on request
 
     private LinearLayout overlay;
     private TextView titleView;
@@ -124,7 +125,6 @@ public class MainActivity extends Activity implements AppController.Listener {
         applyBars(statusColor, navColor, null, null, false);
 
         AssetStore.init(this);
-        ManifestStore.init(this);
         PushTokenStore.init(this);
         fetchPushToken();
         haptics = new Haptics(this);
@@ -278,7 +278,7 @@ public class MainActivity extends Activity implements AppController.Listener {
                 .remoteDebuggingEnabled(debuggable)
                 .consoleOutput(debuggable)
                 .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
-                // The app runs on http://127.0.0.1 but talks to BASE_URL, so its cookies are
+                // The app runs on http://127.0.0.1 but talks to your backend, so its cookies are
                 // "third party". Accept them, otherwise logins/sessions silently fail.
                 .contentBlocking(new ContentBlocking.Settings.Builder()
                         .cookieBehavior(ContentBlocking.CookieBehavior.ACCEPT_ALL)
@@ -571,14 +571,12 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     private final WebExtension.MessageDelegate messageDelegate = new WebExtension.MessageDelegate() {
         public GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
-            handleBridgeMessage(message);
-            return null;
+            return answerBridge(message);
         }
 
         // Older GeckoView signature, harmless if unused.
         public GeckoResult<Object> onMessage(Object message, WebExtension.MessageSender sender) {
-            handleBridgeMessage(message);
-            return null;
+            return answerBridge(message);
         }
 
         // The extension's background script opens one port; keyboard height goes out through it.
@@ -592,6 +590,23 @@ public class MainActivity extends Activity implements AppController.Listener {
             if (root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
         }
     };
+
+    /** Page asks "how tall is the keyboard?" (request/response, independent of the port). */
+    private GeckoResult<Object> answerBridge(Object message) {
+        try {
+            JSONObject m = (message instanceof JSONObject)
+                    ? (JSONObject) message
+                    : new JSONObject(String.valueOf(message));
+            if ("getKeyboard".equals(m.optString("type", ""))) {
+                JSONObject r = new JSONObject();
+                r.put("height", currentKbDp);
+                return GeckoResult.fromValue((Object) r);
+            }
+        } catch (Exception ignored) {
+        }
+        handleBridgeMessage(message);
+        return null;
+    }
 
     /** Tells the web app how much of its area the keyboard covers (CSS px == dp). */
     private void sendKeyboardHeight(int dp) {
@@ -848,7 +863,8 @@ public class MainActivity extends Activity implements AppController.Listener {
         navSpacer.requestLayout();
         content.setPadding(left, 0, right, 0);
         float density = getResources().getDisplayMetrics().density;
-        sendKeyboardHeight(Math.round(covered / density));
+        currentKbDp = Math.round(covered / density);
+        sendKeyboardHeight(currentKbDp);
     }
 
     // ------------------------------------------------------------------

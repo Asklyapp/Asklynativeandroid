@@ -27571,13 +27571,17 @@ overlay.style.cssText = `
         const ua = navigator.userAgent || '';
         const isApple = /iPhone|iPad|iPod/i.test(ua) ||
             (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+        // The Android app (GeckoView wrapper) opens the keyboard OVER the web view and reports its
+        // height through window.AsklyNativeKB / 'askly-native-kb'. Only kbengine.js listens for that.
+        const isNativeKbApp = !!window.AsklyNativeKB;
         const isAndroidFirefox = /Android/i.test(ua) &&
             (/Firefox\//i.test(ua) || (typeof _isAndroidApp === 'function' && _isAndroidApp()));
 
-        if (isApple) {
+        if (isApple || isNativeKbApp) {
             fetch('/native/kbengine.js')
                 .then(response => response.text())
-                .then(code => (new Function(code))());
+                .then(code => (new Function(code))())
+                .catch(err => console.error('kbengine failed to load', err));
         } else if (isAndroidFirefox) {
             try {
                 let meta = document.querySelector('meta[name="viewport"]');

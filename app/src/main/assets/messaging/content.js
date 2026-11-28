@@ -44,15 +44,44 @@
   // App -> page: the app opens the keyboard over the web view and reports its height here.
   // window.AsklyNativeKB tells the web app to use this instead of the viewport size.
   window.wrappedJSObject.AsklyNativeKB = true;
+
+  var lastH = -1;
+  function deliver(h) {
+    h = Math.max(0, +h || 0);
+    if (h === lastH) return;
+    lastH = h;
+    document.documentElement.style.setProperty("--native-kb-h", h + "px");
+    window.dispatchEvent(new window.CustomEvent("askly-native-kb", {
+      detail: cloneInto({ height: h, open: h > 0 }, window)
+    }));
+  }
+
+  // Channel 1: pushed by the app through a port (instant).
   try {
     var kbPort = browser.runtime.connect();
     kbPort.onMessage.addListener(function (m) {
-      if (!m || m.type !== "keyboard") return;
-      var h = Math.max(0, +m.height || 0);
-      document.documentElement.style.setProperty("--native-kb-h", h + "px");
-      window.dispatchEvent(new window.CustomEvent("askly-native-kb", {
-        detail: cloneInto({ height: h, open: h > 0 }, window)
-      }));
+      if (m && m.type === "keyboard") deliver(m.height);
     });
   } catch (e) {}
+
+  // Channel 2: ask the app. Works even if the port never connects. Only runs while a text
+  // field is focused (or the keyboard is still up), so it costs nothing the rest of the time.
+  function fieldFocused() {
+    var a = document.activeElement;
+    return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA");
+  }
+  var pollT = null;
+  function poll() {
+    pollT = null;
+    try {
+      browser.runtime.sendMessage({ type: "getKeyboard" }).then(function (r) {
+        if (r && typeof r.height === "number") deliver(r.height);
+      }, function () {});
+    } catch (e) {}
+    if (fieldFocused() || lastH > 0) pollT = setTimeout(poll, 120);
+  }
+  function startPoll() { if (!pollT) pollT = setTimeout(poll, 0); }
+  document.addEventListener("focusin", startPoll, true);
+  document.addEventListener("focusout", startPoll, true);
+  if (fieldFocused()) startPoll();
 })();
