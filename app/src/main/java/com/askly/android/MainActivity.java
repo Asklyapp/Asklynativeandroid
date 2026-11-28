@@ -2,24 +2,21 @@ package com.askly.android;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.ClipData;
+import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Message;
 import android.provider.MediaStore;
-import android.webkit.MimeTypeMap;
-import android.widget.Toast;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -28,45 +25,61 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.MimeTypeMap;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import org.json.JSONObject;
-import org.mozilla.geckoview.AllowOrDeny;
-import org.mozilla.geckoview.ContentBlocking;
-import org.mozilla.geckoview.GeckoResult;
-import org.mozilla.geckoview.GeckoRuntime;
-import org.mozilla.geckoview.GeckoRuntimeSettings;
-import org.mozilla.geckoview.GeckoSession;
-import org.mozilla.geckoview.GeckoView;
-import org.mozilla.geckoview.WebExtension;
-import org.mozilla.geckoview.WebNotification;
-import org.mozilla.geckoview.WebNotificationDelegate;
-import org.mozilla.geckoview.WebResponse;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * The app runs inside Android System WebView (Chromium), pointed at the tiny local server that
+ * serves assets/web/ on http://127.0.0.1:PORT (a secure context, so OPFS / IndexedDB work).
+ */
 public class MainActivity extends Activity implements AppController.Listener {
 
     private static final String TAG = "Askly";
-    private static final String EXTENSION_URI = "resource://android/assets/messaging/";
-    private static final String EXTENSION_ID = "bridge@askly.app";
     private static final int REQ_FILE = 4711;
-    private static final int REQ_PERMS = 4712;
+    private static final int REQ_MEDIA = 4712;
     private static final int REQ_NOTIF = 4713;
-    private static final String NOTIF_CHANNEL = "askly_web";
+    private static final int REQ_GEO = 4714;
 
-    private static GeckoRuntime sRuntime;
     private static volatile boolean sVisible = false;
 
     /** True while the app is on screen (used to skip notifications, like the service worker does). */
@@ -77,15 +90,14 @@ public class MainActivity extends Activity implements AppController.Listener {
     private LinearLayout content;
     private View statusSpacer;
     private View navSpacer;
-    private GeckoView geckoView;
-    private GeckoSession session;
-    private volatile WebExtension.Port kbPort;   // app -> page channel (keyboard height)
+    private WebView webView;
+    private volatile String currentUrl = "";
+    private boolean docStartInjected = false;
+    private String bridgeJs = "";
     private int lastKbDp = -1;
     private volatile int insTop, insBottom, insLeft, insRight;   // dp, reported to the page
     private String lastSig = null;
-    private boolean backWaiting = false;
-    private Runnable backTimeout;
-    private volatile int currentKbDp = 0;        // latest keyboard height, answered to the page on request
+    private volatile int currentKbDp = 0;        // latest keyboard height
 
     private LinearLayout overlay;
     private TextView titleView;
@@ -99,18 +111,21 @@ public class MainActivity extends Activity implements AppController.Listener {
     private int statusColor = Color.BLACK;
     private int navColor = Color.BLACK;
 
-    private boolean extensionReady = false;
     private String entryPath = null;
     private boolean forceReload = false;
     private boolean pageLoaded = false;
-    private boolean canGoBack = false;
 
-    private GeckoResult<Integer> pendingNotifResult;
-    private GeckoSession.PermissionDelegate.Callback pendingPermCallback;
+    // pending Android permission / picker callbacks
+    private PermissionRequest pendingMediaRequest;
+    private String[] pendingMediaResources;
+    private GeolocationPermissions.Callback pendingGeoCallback;
+    private String pendingGeoOrigin;
+    private ValueCallback<Uri[]> filePathCallback;
+
+    // fullscreen (video / Fullscreen API)
     private boolean fullscreen = false;
-
-    private GeckoSession.PromptDelegate.FilePrompt pendingFilePrompt;
-    private GeckoResult<GeckoSession.PromptDelegate.PromptResponse> pendingFileResult;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
 
     // ------------------------------------------------------------------
     // Lifecycle
@@ -132,6 +147,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         AssetStore.init(this);
         PushTokenStore.init(this);
         fetchPushToken();
+        askNotificationPermission();
         haptics = new Haptics(this);
 
         try {
@@ -142,12 +158,32 @@ public class MainActivity extends Activity implements AppController.Listener {
             return;
         }
 
-        if (sRuntime == null) {
-            sRuntime = GeckoRuntime.create(getApplicationContext(), buildRuntimeSettings());
-            sRuntime.setWebNotificationDelegate(notificationDelegate);
+        bridgeJs = readAsset("messaging/bridge.js");
+        try {
+            configureWebView();
+        } catch (Throwable t) {
+            Log.e(TAG, "WebView unavailable", t);
+            showFatal("Android System WebView is missing or disabled. Update or enable \"Android System WebView\" in the Play Store.");
+            return;
         }
-        openSession();
-        installBridgeExtension();
+
+        // OPFS with synchronous access handles (SQLite WASM) needs Chromium 102+.
+        // Android 9+ phones can update the WebView from the Play Store.
+        try {
+            android.content.pm.PackageInfo wv = WebViewCompat.getCurrentWebViewPackage(this);
+            int major = 0;
+            if (wv != null && wv.versionName != null) {
+                Matcher mm = Pattern.compile("^(\\d+)").matcher(wv.versionName);
+                if (mm.find()) major = Integer.parseInt(mm.group(1));
+            }
+            Log.i(TAG, "WebView " + (wv == null ? "?" : wv.packageName + " " + wv.versionName));
+            if (major > 0 && major < 102) {
+                showFatal("Your Android System WebView is too old (" + wv.versionName
+                        + "). Update \"Android System WebView\" (and Chrome) in the Play Store, then reopen Askly.");
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
 
         controller = new AppController(this);
         controller.startUpOrSync();
@@ -178,146 +214,346 @@ public class MainActivity extends Activity implements AppController.Listener {
     @Override
     protected void onDestroy() {
         try {
-            if (geckoView != null) geckoView.releaseSession();
-            if (session != null) session.close();
+            if (webView != null) {
+                ViewGroup p = (ViewGroup) webView.getParent();
+                if (p != null) p.removeView(webView);
+                webView.destroy();
+            }
         } catch (Exception ignored) {
         }
         super.onDestroy();
     }
 
+    private boolean backWaiting = false;
+
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (fullscreen && session != null) { session.exitFullScreen(); return; }
-        WebExtension.Port port = kbPort;
-        if (port == null || backWaiting || root == null) { defaultBack(); return; }
+        if (customView != null) { hideCustomView(); return; }
+        if (webView == null) { defaultBack(); return; }
+        if (backWaiting) return;
         // Ask the page first: it can handle Back itself (e.g. close an open chat) by calling
         // preventDefault() on the "askly-native-back" event. No answer within 350 ms = default.
-        try {
-            JSONObject o = new JSONObject();
-            o.put("type", "back");
-            port.postMessage(o);
-        } catch (Exception e) { defaultBack(); return; }
         backWaiting = true;
-        backTimeout = new Runnable() { public void run() { if (backWaiting) { backWaiting = false; defaultBack(); } } };
-        root.postDelayed(backTimeout, 350);
+        final boolean[] done = {false};
+        webView.evaluateJavascript(
+                "(function(){try{var e=new CustomEvent('askly-native-back',{cancelable:true});"
+                        + "return !window.dispatchEvent(e);}catch(x){return false;}})()",
+                new ValueCallback<String>() {
+                    public void onReceiveValue(String value) {
+                        if (done[0]) return;
+                        done[0] = true;
+                        backWaiting = false;
+                        if (!"true".equals(value)) defaultBack();
+                    }
+                });
+        root.postDelayed(new Runnable() {
+            public void run() {
+                if (done[0]) return;
+                done[0] = true;
+                backWaiting = false;
+                defaultBack();
+            }
+        }, 350);
     }
 
     private void defaultBack() {
-        if (canGoBack && session != null) session.goBack();
+        if (webView != null && webView.canGoBack()) webView.goBack();
         else moveTaskToBack(true);
     }
 
     // ------------------------------------------------------------------
-    // GeckoView session
+    // WebView
     // ------------------------------------------------------------------
 
-    private void openSession() {
-        session = new GeckoSession();
-
-        // NOTE: no @Override on the delegate methods below on purpose — if a
-        // newer GeckoView renames one, the build still succeeds.
-        session.setNavigationDelegate(new GeckoSession.NavigationDelegate() {
-            public void onCanGoBack(GeckoSession s, boolean value) { canGoBack = value; }
-
-            // window.open() / target="_blank": GeckoView drops these unless the app handles them.
-            public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String uri) {
-                openNewWindow(uri);
-                return GeckoResult.<GeckoSession>fromValue(null);
-            }
-
-            // mailto:, tel:, market: etc. are not handled by the engine itself.
-            public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest request) {
-                String u = request.uri == null ? "" : request.uri.toLowerCase();
-                if (u.startsWith("mailto:") || u.startsWith("tel:") || u.startsWith("sms:")
-                        || u.startsWith("geo:") || u.startsWith("market:") || u.startsWith("intent:")) {
-                    openExternal(request.uri);
-                    return GeckoResult.fromValue(AllowOrDeny.DENY);
-                }
-                return GeckoResult.fromValue(AllowOrDeny.ALLOW);
-            }
-        });
-
-        session.setContentDelegate(new GeckoSession.ContentDelegate() {
-            public void onCrash(GeckoSession s) { recoverSession(); }
-            public void onKill(GeckoSession s) { recoverSession(); }
-
-            // <video> / Fullscreen API
-            public void onFullScreen(GeckoSession s, boolean on) { setFullscreen(on); }
-
-            // Downloads, including blob: / <a download> exports
-            public void onExternalResponse(GeckoSession s, WebResponse response) { saveDownload(response); }
-        });
-
-        session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
-            // Camera / microphone (getUserMedia)
-            public void onMediaPermissionRequest(GeckoSession s, String uri, MediaSource[] video,
-                                                 MediaSource[] audio, MediaCallback callback) {
-                if (!isAppOrigin(uri)) { callback.reject(); return; }
-                callback.grant(
-                        (video != null && video.length > 0) ? video[0] : null,
-                        (audio != null && audio.length > 0) ? audio[0] : null);
-            }
-
-            // Geolocation, notifications, persistent storage, autoplay, ...
-            public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s, ContentPermission perm) {
-                int t = perm.permission;
-                boolean sensitive = t == PERMISSION_GEOLOCATION || t == PERMISSION_DESKTOP_NOTIFICATION;
-                if (sensitive && !isAppOrigin(perm.uri)) {
-                    return GeckoResult.fromValue(Integer.valueOf(ContentPermission.VALUE_DENY));
-                }
-                if (t == PERMISSION_DESKTOP_NOTIFICATION) return askNotificationPermission();
-                return GeckoResult.fromValue(Integer.valueOf(ContentPermission.VALUE_ALLOW));
-            }
-
-            // The matching Android runtime permissions (CAMERA, RECORD_AUDIO, location)
-            public void onAndroidPermissionsRequest(GeckoSession s, String[] permissions, Callback callback) {
-                if (permissions == null || permissions.length == 0) { callback.grant(); return; }
-                pendingPermCallback = callback;
-                requestPermissions(permissions, REQ_PERMS);
-            }
-        });
-
-        session.setPromptDelegate(new GeckoSession.PromptDelegate() {
-            public GeckoResult<PromptResponse> onFilePrompt(GeckoSession s, FilePrompt prompt) {
-                return handleFilePrompt(prompt);
-            }
-        });
-
-        session.open(sRuntime);
-        geckoView.setSession(session);
+    private String appOrigin() {
+        return "http://" + AppConfig.LOCAL_HOST + ":" + localPort();
     }
 
-    // ------------------------------------------------------------------
-    // Engine settings (what Firefox for Android turns on by default)
-    // ------------------------------------------------------------------
+    private boolean isAppOrigin(String uri) {
+        if (uri == null) return false;
+        String o = appOrigin();
+        return uri.equals(o) || uri.startsWith(o + "/");
+    }
 
-    private GeckoRuntimeSettings buildRuntimeSettings() {
+    private String readAsset(String path) {
+        try (InputStream in = getAssets().open(path)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) != -1) out.write(b, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            Log.e(TAG, "Couldn't read asset " + path, e);
+            return "";
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void configureWebView() {
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        return new GeckoRuntimeSettings.Builder()
-                .javaScriptEnabled(true)
-                .webManifest(true)
-                .loginAutofillEnabled(true)
-                .aboutConfigEnabled(true)
-                .remoteDebuggingEnabled(debuggable)
-                .consoleOutput(debuggable)
-                .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM)
-                // The app runs on http://127.0.0.1 but talks to your backend, so its cookies are
-                // "third party". Accept them, otherwise logins/sessions silently fail.
-                .contentBlocking(new ContentBlocking.Settings.Builder()
-                        .cookieBehavior(ContentBlocking.CookieBehavior.ACCEPT_ALL)
-                        .build())
-                .build();
+        WebView.setWebContentsDebuggingEnabled(debuggable);
+
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);            // localStorage / sessionStorage
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        s.setGeolocationEnabled(true);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+
+        // The app runs on http://127.0.0.1 but talks to your backend, so its cookies are
+        // "third party". Accept them, otherwise logins/sessions silently fail.
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(webView, true);
+
+        webView.setBackgroundColor(Color.BLACK);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.addJavascriptInterface(new Bridge(), "AsklyBridge");
+
+        // Best: inject the bridge before any page script runs (WebView 80+).
+        docStartInjected = false;
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                Set<String> rules = new HashSet<>();
+                rules.add(appOrigin());
+                WebViewCompat.addDocumentStartJavaScript(webView, bridgeJs, rules);
+                docStartInjected = true;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "No document-start script support: " + t);
+        }
+
+        webView.setWebViewClient(new AppWebViewClient());
+        webView.setWebChromeClient(new AppChromeClient());
+        webView.setDownloadListener(new android.webkit.DownloadListener() {
+            public void onDownloadStart(String url, String ua, String cd, String mime, long len) {
+                startDownload(url, ua, cd, mime);
+            }
+        });
     }
 
-    private static boolean isAppOrigin(String uri) {
-        return uri != null && uri.startsWith("http://" + AppConfig.LOCAL_HOST);
+    private void injectBridgeFallback(String url) {
+        if (docStartInjected || webView == null || bridgeJs.isEmpty()) return;
+        if (isAppOrigin(url)) webView.evaluateJavascript(bridgeJs, null);
     }
 
-    private void openNewWindow(String uri) {
+    private final class AppWebViewClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            String u = r.getUrl() == null ? "" : r.getUrl().toString();
+            String l = u.toLowerCase();
+            // mailto:, tel:, market: etc. are not handled by the engine itself.
+            if (l.startsWith("mailto:") || l.startsWith("tel:") || l.startsWith("sms:")
+                    || l.startsWith("geo:") || l.startsWith("market:") || l.startsWith("intent:")) {
+                openExternal(u);
+                return true;
+            }
+            // Other sites open in the phone's browser, so only your own pages ever get the app bridge.
+            if (r.isForMainFrame() && (l.startsWith("http://") || l.startsWith("https://")) && !isAppOrigin(u)) {
+                openExternal(u);
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public void onPageStarted(WebView v, String url, Bitmap favicon) {
+            currentUrl = url == null ? "" : url;
+            injectBridgeFallback(url);
+        }
+
+        @Override
+        public void onPageFinished(WebView v, String url) {
+            currentUrl = url == null ? "" : url;
+            injectBridgeFallback(url);
+            lastSig = null;
+            if (root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
+        }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView v, String url, boolean isReload) {
+            currentUrl = url == null ? "" : url;
+        }
+
+        // The renderer crashed or was killed by Android: build a fresh WebView and reload.
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+            recoverWebView();
+            return true;
+        }
+    }
+
+    private final class AppChromeClient extends WebChromeClient {
+        // Camera / microphone (getUserMedia)
+        @Override
+        public void onPermissionRequest(final PermissionRequest request) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (!isAppOrigin(request.getOrigin() == null ? null : request.getOrigin().toString())) {
+                        request.deny();
+                        return;
+                    }
+                    List<String> res = new ArrayList<>();
+                    List<String> need = new ArrayList<>();
+                    for (String r : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                            res.add(r);
+                            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                                need.add(Manifest.permission.CAMERA);
+                        } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                            res.add(r);
+                            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                                need.add(Manifest.permission.RECORD_AUDIO);
+                        }
+                    }
+                    if (res.isEmpty()) { request.deny(); return; }
+                    String[] granted = res.toArray(new String[0]);
+                    if (need.isEmpty()) { request.grant(granted); return; }
+                    if (pendingMediaRequest != null) pendingMediaRequest.deny();
+                    pendingMediaRequest = request;
+                    pendingMediaResources = granted;
+                    requestPermissions(need.toArray(new String[0]), REQ_MEDIA);
+                }
+            });
+        }
+
+        // Geolocation
+        @Override
+        public void onGeolocationPermissionsShowPrompt(final String origin, final GeolocationPermissions.Callback callback) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (!isAppOrigin(origin)) { callback.invoke(origin, false, false); return; }
+                    if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        callback.invoke(origin, true, false);
+                        return;
+                    }
+                    pendingGeoCallback = callback;
+                    pendingGeoOrigin = origin;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_GEO);
+                }
+            });
+        }
+
+        // <input type="file">
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+            if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+            filePathCallback = cb;
+            try {
+                startActivityForResult(params.createIntent(), REQ_FILE);
+            } catch (Exception e) {
+                filePathCallback = null;
+                cb.onReceiveValue(null);
+                return false;
+            }
+            return true;
+        }
+
+        // <video> / Fullscreen API
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback cb) {
+            if (customView != null) { cb.onCustomViewHidden(); return; }
+            customView = view;
+            customViewCallback = cb;
+            root.addView(view, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            setFullscreen(true);
+        }
+
+        @Override
+        public void onHideCustomView() { hideCustomView(); }
+
+        // window.open() / target="_blank": http(s) goes to the phone's browser, own pages stay here.
+        @Override
+        public boolean onCreateWindow(WebView v, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+            final WebView tmp = new WebView(MainActivity.this);
+            tmp.setWebViewClient(new WebViewClient() {
+                private boolean handled = false;
+                private void take(String url) {
+                    if (handled || url == null || url.equals("about:blank")) return;
+                    handled = true;
+                    openNewWindow(url);
+                    tmp.post(new Runnable() { public void run() { try { tmp.destroy(); } catch (Exception ignored) { } } });
+                }
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
+                    take(r.getUrl() == null ? null : r.getUrl().toString());
+                    return true;
+                }
+                @Override
+                public void onPageStarted(WebView w, String url, Bitmap f) {
+                    take(url);
+                    try { w.stopLoading(); } catch (Exception ignored) { }
+                }
+            });
+            WebView.WebViewTransport t = (WebView.WebViewTransport) resultMsg.obj;
+            t.setWebView(tmp);
+            resultMsg.sendToTarget();
+            return true;
+        }
+
+        // alert() / confirm() / prompt(): WebView shows nothing unless the app does.
+        @Override
+        public boolean onJsAlert(WebView v, String url, String message, final JsResult result) {
+            new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm())
+                    .setOnCancelListener(d -> result.cancel()).show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView v, String url, String message, final JsResult result) {
+            new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm())
+                    .setNegativeButton(android.R.string.cancel, (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel()).show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView v, String url, String message, String def, final JsPromptResult result) {
+            final EditText input = new EditText(MainActivity.this);
+            input.setText(def);
+            new AlertDialog.Builder(MainActivity.this).setMessage(message).setView(input)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm(input.getText().toString()))
+                    .setNegativeButton(android.R.string.cancel, (d, w) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel()).show();
+            return true;
+        }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage m) {
+            Log.d(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+            return true;
+        }
+    }
+
+    private void hideCustomView() {
+        if (customView == null) return;
+        root.removeView(customView);
+        customView = null;
+        if (customViewCallback != null) customViewCallback.onCustomViewHidden();
+        customViewCallback = null;
+        setFullscreen(false);
+    }
+
+    private void openNewWindow(final String uri) {
         if (uri == null) return;
-        if (isAppOrigin(uri)) session.loadUri(uri);
-        else openExternal(uri);
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (isAppOrigin(uri) && webView != null) webView.loadUrl(uri);
+                else openExternal(uri);
+            }
+        });
     }
 
     private void openExternal(String uri) {
@@ -333,37 +569,91 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
     }
 
+    /** The page can only talk to the app through this object (same functions as iOS). */
+    private final class Bridge {
+        private boolean trusted() { return isAppOrigin(currentUrl); }
+
+        @JavascriptInterface
+        public void post(String json) {
+            if (trusted()) handleBridgeMessage(json);
+        }
+
+        @JavascriptInterface
+        public String getState() {
+            try { return stateJson().toString(); } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void saveBlob(String base64, String mime, String name) {
+            if (!trusted()) return;
+            if (base64 == null || base64.isEmpty()) { toast("Download failed"); return; }
+            try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                String m = (mime == null || mime.isEmpty()) ? "application/octet-stream" : mime;
+                String n = downloadName(null, name, m);
+                writeToDownloads(n, m, new ByteArrayInputStream(data));
+                toast("Saved to Downloads: " + n);
+            } catch (Exception e) {
+                Log.w(TAG, "Blob save failed", e);
+                toast("Download failed");
+            }
+        }
+    }
+
+    private void recoverWebView() {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    int idx = content.indexOfChild(webView);
+                    content.removeView(webView);
+                    webView.destroy();
+                    webView = new WebView(MainActivity.this);
+                    content.addView(webView, idx < 0 ? 1 : idx,
+                            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                    configureWebView();
+                    pageLoaded = false;
+                    lastSig = null;
+                    tryLoad();
+                } catch (Throwable t) {
+                    Log.e(TAG, "Couldn't recover WebView", t);
+                }
+            }
+        });
+    }
+
     // ---- Android runtime permissions -----------------------------------
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_NOTIF && pendingNotifResult != null) {
-            boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            pendingNotifResult.complete(Integer.valueOf(ok
-                    ? GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
-                    : GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY));
-            pendingNotifResult = null;
-            return;
+        if (requestCode == REQ_MEDIA && pendingMediaRequest != null) {
+            PermissionRequest req = pendingMediaRequest;
+            String[] res = pendingMediaResources;
+            pendingMediaRequest = null;
+            pendingMediaResources = null;
+            boolean all = grantResults.length > 0;
+            for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) all = false;
+            if (all) req.grant(res); else req.deny();
+        } else if (requestCode == REQ_GEO && pendingGeoCallback != null) {
+            boolean ok = false;
+            for (int r : grantResults) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
+            pendingGeoCallback.invoke(pendingGeoOrigin, ok, false);
+            pendingGeoCallback = null;
+            pendingGeoOrigin = null;
         }
-        if (requestCode != REQ_PERMS || pendingPermCallback == null) return;
-        boolean all = grantResults.length > 0;
-        for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) all = false;
-        GeckoSession.PermissionDelegate.Callback cb = pendingPermCallback;
-        pendingPermCallback = null;
-        if (all) cb.grant(); else cb.reject();
     }
 
-    /** Resolves ALLOW/DENY once the user answers Android's notification prompt (Android 13+). */
-    private GeckoResult<Integer> askNotificationPermission() {
+    /**
+     * WebView has no Web Notifications API, so the Android 13+ notification prompt (needed for
+     * push messages) is asked by the app itself, once, at launch.
+     */
+    private void askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            pendingNotifResult = new GeckoResult<>();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
-            return pendingNotifResult;
         }
-        return GeckoResult.fromValue(Integer.valueOf(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW));
     }
+
 
     /** Asks Firebase for this device's push token and stores it for the web app. */
     private void fetchPushToken() { fetchPushToken(0); }
@@ -405,45 +695,6 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
     }
 
-    // ---- Web notifications ---------------------------------------------
-
-    private final WebNotificationDelegate notificationDelegate = new WebNotificationDelegate() {
-        public void onShowNotification(WebNotification n) {
-            try {
-                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (Build.VERSION.SDK_INT >= 26) {
-                    nm.createNotificationChannel(new NotificationChannel(
-                            NOTIF_CHANNEL, "Askly", NotificationManager.IMPORTANCE_DEFAULT));
-                }
-                Intent open = new Intent(MainActivity.this, MainActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, open,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
-                        ? new Notification.Builder(MainActivity.this, NOTIF_CHANNEL)
-                        : new Notification.Builder(MainActivity.this);
-                b.setSmallIcon(R.drawable.ic_stat_askly)
-                        .setContentTitle(n.title)
-                        .setContentText(n.text)
-                        .setContentIntent(pi)
-                        .setAutoCancel(true);
-                String key = n.tag != null && !n.tag.isEmpty() ? n.tag : String.valueOf(System.nanoTime());
-                nm.notify(key, 1, b.build());
-            } catch (Exception e) {
-                Log.w(TAG, "Notification failed: " + e);
-            }
-        }
-
-        public void onCloseNotification(WebNotification n) {
-            try {
-                if (n.tag != null && !n.tag.isEmpty()) {
-                    ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(n.tag, 1);
-                }
-            } catch (Exception ignored) {
-            }
-        }
-    };
-
     // ---- Fullscreen (video, Fullscreen API) ----------------------------
 
     @SuppressWarnings("deprecation")
@@ -483,52 +734,84 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     // ---- Downloads -------------------------------------------------------
 
-    private void saveDownload(final WebResponse response) {
-        final InputStream body = response.body;
-        if (body == null) {
-            toast("Download failed");
+    private void startDownload(final String url, final String userAgent, final String cd, final String mime) {
+        if (url == null) { toast("Download failed"); return; }
+        if (url.startsWith("blob:")) {
+            // WebView can't fetch blob: URLs itself: ask the page to read it and hand the bytes back.
+            final String guess = URLUtil.guessFileName(url, cd, mime);
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (webView != null) webView.evaluateJavascript("window.__asklyFetchBlob&&window.__asklyFetchBlob("
+                            + JSONObject.quote(url) + "," + JSONObject.quote(guess) + ")", null);
+                }
+            });
             return;
         }
-        final String uri = response.uri;
-        final Map<String, String> headers = response.headers;
+        if (url.startsWith("data:")) {
+            try {
+                int comma = url.indexOf(',');
+                String meta = url.substring(5, comma);
+                String m = meta.contains(";") ? meta.substring(0, meta.indexOf(';')) : meta;
+                if (m.isEmpty()) m = "application/octet-stream";
+                byte[] data = meta.contains(";base64")
+                        ? Base64.decode(url.substring(comma + 1), Base64.DEFAULT)
+                        : Uri.decode(url.substring(comma + 1)).getBytes("UTF-8");
+                String n = downloadName(cd, null, m);
+                writeToDownloads(n, m, new ByteArrayInputStream(data));
+                toast("Saved to Downloads: " + n);
+            } catch (Exception e) {
+                Log.w(TAG, "data: download failed", e);
+                toast("Download failed");
+            }
+            return;
+        }
         new Thread(new Runnable() {
             public void run() {
+                HttpURLConnection c = null;
                 try {
-                    String mime = headerValue(headers, "content-type");
-                    if (mime != null && mime.contains(";")) mime = mime.substring(0, mime.indexOf(';')).trim();
-                    if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
-                    String name = downloadName(headers, uri, mime);
-                    writeToDownloads(name, mime, body);
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setRequestProperty("User-Agent", userAgent);
+                    String ck = CookieManager.getInstance().getCookie(url);
+                    if (ck != null) c.setRequestProperty("Cookie", ck);
+                    String m = mime;
+                    if (m == null || m.isEmpty()) m = c.getContentType();
+                    if (m != null && m.contains(";")) m = m.substring(0, m.indexOf(';')).trim();
+                    if (m == null || m.isEmpty()) m = "application/octet-stream";
+                    String disp = (cd != null && !cd.isEmpty()) ? cd : c.getHeaderField("Content-Disposition");
+                    String name = downloadName(disp, url, m);
+                    InputStream in = c.getInputStream();
+                    try {
+                        writeToDownloads(name, m, in);
+                    } finally {
+                        try { in.close(); } catch (Exception ignored) { }
+                    }
                     toast("Saved to Downloads: " + name);
                 } catch (Exception e) {
                     Log.w(TAG, "Download failed", e);
                     toast("Download failed");
                 } finally {
-                    try { body.close(); } catch (Exception ignored) { }
+                    if (c != null) c.disconnect();
                 }
             }
         }, "askly-download").start();
     }
 
-    private static String headerValue(Map<String, String> headers, String key) {
-        if (headers == null) return null;
-        for (Map.Entry<String, String> e : headers.entrySet()) {
-            if (e.getKey() != null && e.getKey().equalsIgnoreCase(key)) return e.getValue();
-        }
-        return null;
-    }
-
-    private static String downloadName(Map<String, String> headers, String uri, String mime) {
+    /** cd = Content-Disposition (may be null), hint = a file name or URL to fall back on. */
+    private static String downloadName(String cd, String hint, String mime) {
         String name = null;
-        String cd = headerValue(headers, "content-disposition");
         if (cd != null) {
             Matcher m = Pattern.compile("filename\\*?=(?:UTF-8'')?\"?([^\";]+)\"?", Pattern.CASE_INSENSITIVE).matcher(cd);
             if (m.find()) name = Uri.decode(m.group(1).trim());
         }
-        if (name == null || name.isEmpty()) {
-            String last = uri == null ? "" : Uri.parse(uri).getLastPathSegment();
-            name = (last == null || last.isEmpty()) ? "download" : last;
+        if ((name == null || name.isEmpty()) && hint != null && !hint.isEmpty()) {
+            if (hint.contains("/")) {
+                String last = Uri.parse(hint).getLastPathSegment();
+                if (last != null && !last.isEmpty()) name = last;
+            } else {
+                name = hint;
+            }
         }
+        if (name == null || name.isEmpty()) name = "download";
         name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
         if (!name.contains(".")) {
             String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
@@ -578,58 +861,23 @@ public class MainActivity extends Activity implements AppController.Listener {
         });
     }
 
-    private void recoverSession() {
-        runOnUiThread(new Runnable() {
-            public void run() {
-                try {
-                    geckoView.releaseSession();
-                    session.close();
-                } catch (Exception ignored) {
-                }
-                pageLoaded = false;
-                openSession();
-                tryLoad();
-            }
-        });
+    private void tryLoad() {
+        if (entryPath == null || webView == null) return;
+        if (!pageLoaded || forceReload) {
+            webView.loadUrl(appOrigin() + entryPath);
+            pageLoaded = true;
+        }
+        forceReload = false;
     }
 
-    private final WebExtension.MessageDelegate messageDelegate = new WebExtension.MessageDelegate() {
-        public GeckoResult<Object> onMessage(String nativeApp, Object message, WebExtension.MessageSender sender) {
-            return answerBridge(message);
-        }
-
-        // Older GeckoView signature, harmless if unused.
-        public GeckoResult<Object> onMessage(Object message, WebExtension.MessageSender sender) {
-            return answerBridge(message);
-        }
-
-        // The extension's background script opens one port; keyboard height goes out through it.
-        public void onConnect(WebExtension.Port port) {
-            kbPort = port;
-            port.setDelegate(new WebExtension.PortDelegate() {
-                public void onPortMessage(Object message, WebExtension.Port p) { }
-                public void onDisconnect(WebExtension.Port p) { if (kbPort == p) kbPort = null; }
-            });
-            lastKbDp = -1;   // resend the current state on the next inset pass
-            lastSig = null;
-            if (root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
-        }
-    };
-
-    /** Page asks "how tall is the keyboard?" (request/response, independent of the port). */
-    private GeckoResult<Object> answerBridge(Object message) {
+    private int localPort() {
         try {
-            JSONObject m = (message instanceof JSONObject)
-                    ? (JSONObject) message
-                    : new JSONObject(String.valueOf(message));
-            if ("getKeyboard".equals(m.optString("type", ""))) {
-                return GeckoResult.fromValue((Object) stateJson());
-            }
-        } catch (Exception ignored) {
+            return LocalServer.start().port();
+        } catch (Exception e) {
+            return AppConfig.LOCAL_PORT;
         }
-        handleBridgeMessage(message);
-        return null;
     }
+
 
     private JSONObject stateJson() throws Exception {
         JSONObject o = new JSONObject();
@@ -646,53 +894,19 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     /** Tells the web app the keyboard height and the system bar sizes (CSS px == dp). */
     private void sendKeyboardHeight(int dp) {
-        WebExtension.Port port = kbPort;
-        if (port == null) return;
+        if (webView == null) return;
         try {
             JSONObject o = stateJson();
             String sig = o.toString();
             if (sig.equals(lastSig)) return;
-            port.postMessage(o);
             lastSig = sig;
             lastKbDp = dp;
+            webView.evaluateJavascript("window.__asklyNative&&window.__asklyNative(" + sig + ")", null);
         } catch (Exception e) {
             Log.w(TAG, "Couldn't send keyboard height: " + e);
         }
     }
 
-    private void installBridgeExtension() {
-        sRuntime.getWebExtensionController()
-                .ensureBuiltIn(EXTENSION_URI, EXTENSION_ID)
-                .accept(
-                        ext -> {
-                            ext.setMessageDelegate(messageDelegate, "browser");
-                            extensionReady = true;
-                            tryLoad();
-                        },
-                        err -> {
-                            Log.e(TAG, "Bridge extension failed to install: " + err);
-                            extensionReady = true; // still open the app, just without the JS bridge
-                            tryLoad();
-                        });
-    }
-
-    private void tryLoad() {
-        if (!extensionReady || entryPath == null || session == null) return;
-        if (!pageLoaded || forceReload) {
-            String url = "http://" + AppConfig.LOCAL_HOST + ":" + localPort() + entryPath;
-            session.loadUri(url);
-            pageLoaded = true;
-        }
-        forceReload = false;
-    }
-
-    private int localPort() {
-        try {
-            return LocalServer.start().port();
-        } catch (Exception e) {
-            return AppConfig.LOCAL_PORT;
-        }
-    }
 
     // ------------------------------------------------------------------
     // AppController.Listener
@@ -735,13 +949,7 @@ public class MainActivity extends Activity implements AppController.Listener {
                             ? (JSONObject) message
                             : new JSONObject(String.valueOf(message));
                     String type = m.optString("type", "");
-                    if (type.equals("backResult")) {
-                        if (backWaiting) {
-                            backWaiting = false;
-                            if (root != null && backTimeout != null) root.removeCallbacks(backTimeout);
-                            if (!m.optBoolean("handled", false)) defaultBack();
-                        }
-                    } else if (type.equals("updateNativeApp")) {
+                    if (type.equals("updateNativeApp")) {
                         controller.performAppUpdate();
                     } else if (type.equals("triggerHapticPattern")) {
                         haptics.play(m.optJSONArray("pattern"));
@@ -911,9 +1119,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         int spacer = nativeSpacer ? navBottom : 0;
         int covered = imeBottom > navBottom ? imeBottom - spacer : 0;
         statusSpacer.getLayoutParams().height = top;
-        // The web view is shrunk by the keyboard height and Gecko resizes/lifts the page by itself
-        // (interactive-widget=resizes-content). Nothing keyboard-related is sent to the page.
-        navSpacer.getLayoutParams().height = spacer + covered;
+        navSpacer.getLayoutParams().height = spacer;
         statusSpacer.requestLayout();
         navSpacer.requestLayout();
         content.setPadding(0, 0, 0, 0);
@@ -921,9 +1127,8 @@ public class MainActivity extends Activity implements AppController.Listener {
         insTop = Math.round(top / density);
         insLeft = Math.round(left / density);
         insRight = Math.round(right / density);
-        // While the keyboard is open it covers the nav bar, so there is nothing to reserve at the bottom.
-        insBottom = (fullscreen || nativeSpacer || covered > 0) ? 0 : Math.round(navBottom / density);
-        currentKbDp = 0;
+        insBottom = (fullscreen || nativeSpacer) ? 0 : Math.round(navBottom / density);
+        currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
     }
 
@@ -1005,8 +1210,13 @@ public class MainActivity extends Activity implements AppController.Listener {
         statusSpacer = new View(this);
         content.addView(statusSpacer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
 
-        geckoView = new GeckoView(this);
-        content.addView(geckoView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        try {
+            webView = new WebView(this);
+            content.addView(webView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        } catch (Throwable t) {
+            webView = null;   // reported by onCreate (configureWebView throws, showFatal explains)
+            Log.e(TAG, "Couldn't create WebView", t);
+        }
 
         navSpacer = new View(this);
         content.addView(navSpacer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
@@ -1077,63 +1287,5 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    // ------------------------------------------------------------------
-    // File picker (<input type="file">)
-    // ------------------------------------------------------------------
-
-    private GeckoResult<GeckoSession.PromptDelegate.PromptResponse> handleFilePrompt(
-            GeckoSession.PromptDelegate.FilePrompt prompt) {
-        pendingFilePrompt = prompt;
-        pendingFileResult = new GeckoResult<>();
-
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        if (prompt.mimeTypes != null) {
-            List<String> mimes = new ArrayList<>();
-            for (String t : prompt.mimeTypes) if (t != null && t.contains("/")) mimes.add(t);
-            if (!mimes.isEmpty()) i.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
-        }
-        if (prompt.type == GeckoSession.PromptDelegate.FilePrompt.Type.MULTIPLE) {
-            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        }
-        try {
-            startActivityForResult(i, REQ_FILE);
-        } catch (Exception e) {
-            GeckoResult<GeckoSession.PromptDelegate.PromptResponse> r = pendingFileResult;
-            r.complete(prompt.dismiss());
-            pendingFilePrompt = null;
-            pendingFileResult = null;
-            return r;
-        }
-        return pendingFileResult;
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_FILE || pendingFilePrompt == null || pendingFileResult == null) return;
-
-        GeckoSession.PromptDelegate.PromptResponse response;
-        if (resultCode == RESULT_OK && data != null) {
-            ClipData clip = data.getClipData();
-            if (clip != null && clip.getItemCount() > 0) {
-                Uri[] uris = new Uri[clip.getItemCount()];
-                for (int k = 0; k < uris.length; k++) uris[k] = clip.getItemAt(k).getUri();
-                response = pendingFilePrompt.confirm(this, uris);
-            } else if (data.getData() != null) {
-                response = pendingFilePrompt.confirm(this, data.getData());
-            } else {
-                response = pendingFilePrompt.dismiss();
-            }
-        } else {
-            response = pendingFilePrompt.dismiss();
-        }
-        pendingFileResult.complete(response);
-        pendingFilePrompt = null;
-        pendingFileResult = null;
     }
 }

@@ -2,8 +2,10 @@
 
 Android version of the iOS wrapper. Same behaviour: downloads the files listed in
 `native-requirements.json` on first launch, then runs the app from the device.
-Uses **GeckoView (pinned to Firefox 139, May 2025, see the workflow)** (Firefox's engine, bundled inside the app) so every phone runs
-the same engine with OPFS, no matter what WebView the phone has.
+Runs in **Android System WebView (Chromium)**, the web engine that is built into every Android phone and updated
+through the Play Store. Works on **Android 8 / 9 and up**. OPFS (including the synchronous access handles SQLite WASM
+needs) works from Chromium 102, which every Play-Store-updated phone has; the app shows a message if the phone's WebView
+is older than that.
 
 ## Build
 Upload this folder to a GitHub repo (keep the `.github` folder). The build starts
@@ -56,17 +58,18 @@ remembered and applied instantly on the next launch.
 The app sits **between** the bars (not underneath them); the bars are painted with the
 colours you set.
 
-## Browser features switched on (Firefox-for-Android parity)
-- Camera / microphone (`getUserMedia`), geolocation, web notifications, persistent storage
-  (Android runtime permissions are requested on demand; only the app's own origin may use them).
+## Browser features switched on
+- Camera / microphone (`getUserMedia`) and geolocation (Android runtime permissions are requested on demand; only the
+  app's own origin may use them).
 - Cookies accepted from your server (the app runs on `127.0.0.1`, so they are "third party").
-- `window.open` / `target="_blank"` (external links open in the phone's browser), `mailto:` / `tel:` links.
+- `window.open` / `target="_blank"` and links to other sites open in the phone's browser, `mailto:` / `tel:` links too.
 - Downloads (`<a download>`, blob exports) are saved to the Downloads folder.
-- Fullscreen video / Fullscreen API.
-- Local server supports HTTP Range requests (audio/video seeking) and sends
-  `COEP: credentialless` instead of `require-corp`, so cross-origin images/scripts load
-  while `crossOriginIsolated` (SharedArrayBuffer) still works.
-- In debuggable builds, remote debugging is on (`about:debugging` in desktop Firefox).
+- Fullscreen video / Fullscreen API, `alert` / `confirm` / `prompt`, file pickers.
+- Local server supports HTTP Range requests (audio/video seeking) and sends `COEP: credentialless`, so cross-origin
+  images/scripts load while `crossOriginIsolated` (SharedArrayBuffer) still works.
+- Not available in WebView: the page-level **Web Notifications API** (`new Notification(...)`). Push messages still
+  work through Firebase (below). The Android 13+ notification permission prompt is shown by the app at launch.
+- In debuggable builds, remote debugging works through `chrome://inspect` on desktop Chrome.
 
 ## Push notifications (Firebase)
 `app/google-services.json` links the app to your Firebase project. The app gets a device token,

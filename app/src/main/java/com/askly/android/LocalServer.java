@@ -140,7 +140,7 @@ final class LocalServer {
                 return;
             }
 
-            // Range requests: needed so <video>/<audio> can seek and so Firefox
+            // Range requests: needed so <video>/<audio> can seek and so the web view
             // doesn't refuse to play larger media files.
             String range = null;
             for (String line : head.split("\r\n")) {
