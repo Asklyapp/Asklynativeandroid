@@ -1,5 +1,10 @@
 const APP_VERSION = '5.0.8';
 
+// Android app wrapper (set by the app's bridge before any page script runs): the app is fully
+// offline and updated through APK releases, so the server-side update / force-update / OS checks
+// below are disabled there. (Other platforms behave exactly as before.)
+const IS_ANDROID_WRAPPER = !!window.AsklyNativeKB;
+
 // ===== STARTUP GATE =====
 // Popups (update modal, OS-unsupported screen, what's-new) should never appear
 // while the app is still busy loading — it looks broken. So we timestamp when
@@ -118,6 +123,7 @@ function detectPlatformAndOSVersion() {
 let updateCheckInterval = null;
 
 async function checkForUpdates() {
+    if (IS_ANDROID_WRAPPER) return;
     if (!navigator.onLine) return;
     try {
         const { platform, osVersion } = detectPlatformAndOSVersion();

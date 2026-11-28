@@ -89,6 +89,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private ProgressBar progressBar;
 
     private AppController controller;
+    private AppUpdater updater;
     private Haptics haptics;
 
     private int statusColor = Color.BLACK;
@@ -146,6 +147,9 @@ public class MainActivity extends Activity implements AppController.Listener {
 
         controller = new AppController(this);
         controller.startUpOrSync();
+
+        updater = new AppUpdater(this);
+        updater.check(true);
     }
 
     @Override
@@ -164,6 +168,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     protected void onResume() {
         super.onResume();
         if (controller != null) controller.onForeground();
+        if (updater != null) updater.onResume();
     }
 
     @Override
@@ -854,6 +859,9 @@ public class MainActivity extends Activity implements AppController.Listener {
             navBottom = insets.getStableInsetBottom();                    // navigation bar only
             imeBottom = insets.getSystemWindowInsetBottom();              // navigation bar + keyboard
         }
+        // 3-button navigation: never let the web view draw under the buttons. Some devices report
+        // a too-small / zero bottom inset, so use the system's own nav bar height as a floor.
+        if (!fullscreen) navBottom = Math.max(navBottom, threeButtonNavHeight());
         // The web view keeps its full height: the keyboard opens OVER it, and the web app is told
         // how much it covers so it can lift the input itself.
         int covered = Math.max(0, imeBottom - navBottom);
@@ -865,6 +873,19 @@ public class MainActivity extends Activity implements AppController.Listener {
         float density = getResources().getDisplayMetrics().density;
         currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
+    }
+
+    /** Height of the on-screen back/home/recents bar when 3-button (or 2-button) navigation is on, else 0. */
+    private int threeButtonNavHeight() {
+        try {
+            int mode = android.provider.Settings.Secure.getInt(getContentResolver(), "navigation_mode", -1);
+            if (mode == 2) return 0;                                   // gesture navigation
+            int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+            boolean has = id > 0 && mode >= 0;
+            return has ? getResources().getDimensionPixelSize(id) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     // ------------------------------------------------------------------

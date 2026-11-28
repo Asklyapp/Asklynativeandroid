@@ -90,6 +90,8 @@ jobs:
           gradle-version: "8.13"
 
       - name: Build release APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Publish APK as a GitHub Release

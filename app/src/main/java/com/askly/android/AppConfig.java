@@ -13,6 +13,13 @@ final class AppConfig {
     static final String FALLBACK_ENTRY_PATH = "/index.html";
 
     /**
+     * GitHub repo that publishes the APK releases, as "owner/repo" (must be PUBLIC).
+     * On every launch the app asks GitHub for the latest release and offers to download it.
+     * Leave as "OWNER/REPO" to switch the update check off.
+     */
+    static final String GITHUB_REPO = "OWNER/REPO";
+
+    /**
      * Files are served to the web view from a tiny server that only listens on this device
      * (127.0.0.1). The origin is http://127.0.0.1:PORT, which browsers treat as a secure context,
      * so OPFS / IndexedDB / localStorage work. Keep the port fixed: browser storage is tied to
