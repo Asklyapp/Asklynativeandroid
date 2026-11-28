@@ -465,6 +465,18 @@
     return pvColor;
   }
 
+  // Android app: colour the area under the Android status bar with the same colour.
+  var _abCol = '';
+  function androidBars(c) {
+    if (!window.AsklyNativeKB || !window.setSystemBars || !c) return;
+    var hex = c, m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(c);
+    if (m) hex = '#' + [m[1], m[2], m[3]].map(function (n) { return ('0' + (+n).toString(16)).slice(-2); }).join('');
+    else if (/^#[0-9a-f]{3}$/i.test(c)) hex = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
+    if (!/^#[0-9a-f]{6}$/i.test(hex) || hex === _abCol) return;
+    _abCol = hex;
+    try { window.setSystemBars({ statusBar: hex }); } catch (e) {}
+  }
+
   var sampleMs = 0;                                     // running average cost of one sample (shown in ?sbdebug=1)
   function sample() {
     var list, tag, t0 = performance.now();
@@ -484,6 +496,7 @@
     cur = next; strip.style.backgroundColor = next;                         // iOS 26 / 27: the strip
     setMeta(cur);                                                           // iOS <= 18: theme-color meta
     setRootBg(cur);                                                         // iOS <= 18 Home Screen: html + body
+    androidBars(cur);                                                       // Android app: status bar
     sampleMs = sampleMs * 0.9 + (performance.now() - t0) * 0.1;
     if (dbg) {
       var mm = document.querySelector('meta[name="theme-color"]');

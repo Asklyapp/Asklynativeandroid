@@ -56,11 +56,47 @@
     }));
   }
 
+  // System bar sizes (dp == CSS px). The app draws nothing at the bottom: the page reserves the space.
+  //   CSS:  padding-bottom: var(--native-nav-bottom, 0px)   (0 while the keyboard is open)
+  //   JS:   window.AsklyNativeInsets = {top,bottom,left,right}; event "askly-native-insets"
+  var lastIns = "";
+  function deliverInsets(m) {
+    var i = m && m.insets;
+    if (!i) return;
+    var kb = (m.height || 0) > 0;
+    var key = JSON.stringify([i, kb]);
+    if (key === lastIns) return;
+    lastIns = key;
+    var st = document.documentElement.style;
+    st.setProperty("--native-nav-bottom", (kb ? 0 : i.bottom) + "px");
+    st.setProperty("--native-inset-bottom", i.bottom + "px");
+    st.setProperty("--native-inset-top", i.top + "px");
+    st.setProperty("--native-inset-left", i.left + "px");
+    st.setProperty("--native-inset-right", i.right + "px");
+    window.wrappedJSObject.AsklyNativeInsets = cloneInto(i, window);
+    window.dispatchEvent(new window.CustomEvent("askly-native-insets", {
+      detail: cloneInto({ top: i.top, bottom: i.bottom, left: i.left, right: i.right, keyboardOpen: kb }, window)
+    }));
+  }
+  function deliverState(m) {
+    if (!m) return;
+    deliverInsets(m);
+    if (typeof m.height === "number") deliver(m.height);
+  }
+
   // Channel 1: pushed by the app through a port (instant).
   try {
     var kbPort = browser.runtime.connect();
     kbPort.onMessage.addListener(function (m) {
-      if (m && m.type === "keyboard") deliver(m.height);
+      if (!m) return;
+      if (m.type === "keyboard") deliverState(m);
+      else if (m.type === "back") {
+        // Hardware/3-button Back: JS decides. In your page:
+        //   window.addEventListener("askly-native-back", e => { if (chatOpen) { closeChat(); e.preventDefault(); } });
+        var ev = new window.CustomEvent("askly-native-back", { cancelable: true });
+        var notHandled = window.dispatchEvent(ev);
+        try { browser.runtime.sendMessage({ type: "backResult", handled: !notHandled }); } catch (e) {}
+      }
     });
   } catch (e) {}
 
@@ -75,7 +111,7 @@
     pollT = null;
     try {
       browser.runtime.sendMessage({ type: "getKeyboard" }).then(function (r) {
-        if (r && typeof r.height === "number") deliver(r.height);
+        deliverState(r);
       }, function () {});
     } catch (e) {}
     if (fieldFocused() || lastH > 0) pollT = setTimeout(poll, 120);
@@ -84,4 +120,7 @@
   document.addEventListener("focusin", startPoll, true);
   document.addEventListener("focusout", startPoll, true);
   if (fieldFocused()) startPoll();
+
+  // Fetch the bar sizes at startup too, in case the port connects late.
+  [0, 300, 1000, 2500].forEach(function (d) { setTimeout(startPoll, d); });
 })();

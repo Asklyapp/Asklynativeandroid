@@ -4656,6 +4656,7 @@ function _syncThemeColor() {
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = c;
     document.documentElement.style.background = c;
+    if (window.AsklyNativeKB && window.setSystemBars) { try { window.setSystemBars({ statusBar: c }); } catch (_) {} }   // Android app
 }
 
 function setTheme(theme) {
@@ -27571,8 +27572,7 @@ overlay.style.cssText = `
         const ua = navigator.userAgent || '';
         const isApple = /iPhone|iPad|iPod/i.test(ua) ||
             (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
-        // The Android app (GeckoView wrapper) opens the keyboard OVER the web view and reports its
-        // height through window.AsklyNativeKB / 'askly-native-kb'. Only kbengine.js listens for that.
+        // Android app (GeckoView): keyboard height comes from the app, kbengine lifts the input.
         const isNativeKbApp = !!window.AsklyNativeKB;
         const isAndroidFirefox = /Android/i.test(ua) &&
             (/Firefox\//i.test(ua) || (typeof _isAndroidApp === 'function' && _isAndroidApp()));

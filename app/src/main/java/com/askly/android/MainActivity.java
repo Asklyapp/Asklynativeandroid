@@ -81,6 +81,10 @@ public class MainActivity extends Activity implements AppController.Listener {
     private GeckoSession session;
     private volatile WebExtension.Port kbPort;   // app -> page channel (keyboard height)
     private int lastKbDp = -1;
+    private volatile int insTop, insBottom, insLeft, insRight;   // dp, reported to the page
+    private String lastSig = null;
+    private boolean backWaiting = false;
+    private Runnable backTimeout;
     private volatile int currentKbDp = 0;        // latest keyboard height, answered to the page on request
 
     private LinearLayout overlay;
@@ -184,8 +188,23 @@ public class MainActivity extends Activity implements AppController.Listener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (fullscreen && session != null) session.exitFullScreen();
-        else if (canGoBack && session != null) session.goBack();
+        if (fullscreen && session != null) { session.exitFullScreen(); return; }
+        WebExtension.Port port = kbPort;
+        if (port == null || backWaiting || root == null) { defaultBack(); return; }
+        // Ask the page first: it can handle Back itself (e.g. close an open chat) by calling
+        // preventDefault() on the "askly-native-back" event. No answer within 350 ms = default.
+        try {
+            JSONObject o = new JSONObject();
+            o.put("type", "back");
+            port.postMessage(o);
+        } catch (Exception e) { defaultBack(); return; }
+        backWaiting = true;
+        backTimeout = new Runnable() { public void run() { if (backWaiting) { backWaiting = false; defaultBack(); } } };
+        root.postDelayed(backTimeout, 350);
+    }
+
+    private void defaultBack() {
+        if (canGoBack && session != null) session.goBack();
         else moveTaskToBack(true);
     }
 
@@ -591,7 +610,8 @@ public class MainActivity extends Activity implements AppController.Listener {
                 public void onPortMessage(Object message, WebExtension.Port p) { }
                 public void onDisconnect(WebExtension.Port p) { if (kbPort == p) kbPort = null; }
             });
-            lastKbDp = -1;   // resend the current height on the next inset pass
+            lastKbDp = -1;   // resend the current state on the next inset pass
+            lastSig = null;
             if (root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
         }
     };
@@ -603,9 +623,7 @@ public class MainActivity extends Activity implements AppController.Listener {
                     ? (JSONObject) message
                     : new JSONObject(String.valueOf(message));
             if ("getKeyboard".equals(m.optString("type", ""))) {
-                JSONObject r = new JSONObject();
-                r.put("height", currentKbDp);
-                return GeckoResult.fromValue((Object) r);
+                return GeckoResult.fromValue((Object) stateJson());
             }
         } catch (Exception ignored) {
         }
@@ -613,16 +631,29 @@ public class MainActivity extends Activity implements AppController.Listener {
         return null;
     }
 
-    /** Tells the web app how much of its area the keyboard covers (CSS px == dp). */
+    private JSONObject stateJson() throws Exception {
+        JSONObject o = new JSONObject();
+        o.put("type", "keyboard");
+        o.put("height", currentKbDp);
+        JSONObject i = new JSONObject();
+        i.put("top", insTop);
+        i.put("bottom", insBottom);
+        i.put("left", insLeft);
+        i.put("right", insRight);
+        o.put("insets", i);
+        return o;
+    }
+
+    /** Tells the web app the keyboard height and the system bar sizes (CSS px == dp). */
     private void sendKeyboardHeight(int dp) {
-        if (dp == lastKbDp) return;
         WebExtension.Port port = kbPort;
         if (port == null) return;
         try {
-            JSONObject o = new JSONObject();
-            o.put("type", "keyboard");
-            o.put("height", dp);
+            JSONObject o = stateJson();
+            String sig = o.toString();
+            if (sig.equals(lastSig)) return;
             port.postMessage(o);
+            lastSig = sig;
             lastKbDp = dp;
         } catch (Exception e) {
             Log.w(TAG, "Couldn't send keyboard height: " + e);
@@ -704,7 +735,13 @@ public class MainActivity extends Activity implements AppController.Listener {
                             ? (JSONObject) message
                             : new JSONObject(String.valueOf(message));
                     String type = m.optString("type", "");
-                    if (type.equals("updateNativeApp")) {
+                    if (type.equals("backResult")) {
+                        if (backWaiting) {
+                            backWaiting = false;
+                            if (root != null && backTimeout != null) root.removeCallbacks(backTimeout);
+                            if (!m.optBoolean("handled", false)) defaultBack();
+                        }
+                    } else if (type.equals("updateNativeApp")) {
                         controller.performAppUpdate();
                     } else if (type.equals("triggerHapticPattern")) {
                         haptics.play(m.optJSONArray("pattern"));
@@ -862,15 +899,22 @@ public class MainActivity extends Activity implements AppController.Listener {
         // 3-button navigation: never let the web view draw under the buttons. Some devices report
         // a too-small / zero bottom inset, so use the system's own nav bar height as a floor.
         if (!fullscreen) navBottom = Math.max(navBottom, extraNavBottom(insets, imeBottom <= navBottom));
-        // The web view keeps its full height: the keyboard opens OVER it, and the web app is told
-        // how much it covers so it can lift the input itself.
-        int covered = Math.max(0, imeBottom - navBottom);
+        // The web view now runs under the navigation bar (full screen). The app does NOT draw a
+        // bottom bar; it reports the sizes and the page reserves the space itself (see
+        // --native-nav-bottom). The keyboard opens OVER the view: covered = its height from the
+        // bottom of the screen.
+        int rawNav = navBottom;
+        int covered = imeBottom > rawNav ? imeBottom : 0;
         statusSpacer.getLayoutParams().height = top;
-        navSpacer.getLayoutParams().height = navBottom;
+        navSpacer.getLayoutParams().height = 0;
         statusSpacer.requestLayout();
         navSpacer.requestLayout();
-        content.setPadding(left, 0, right, 0);
+        content.setPadding(0, 0, 0, 0);
         float density = getResources().getDisplayMetrics().density;
+        insTop = Math.round(top / density);
+        insLeft = Math.round(left / density);
+        insRight = Math.round(right / density);
+        insBottom = fullscreen ? 0 : Math.round(navBottom / density);
         currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
     }

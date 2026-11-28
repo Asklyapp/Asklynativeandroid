@@ -1,8 +1,6 @@
 const APP_VERSION = '5.0.8';
 
-// Android app wrapper (set by the app's bridge before any page script runs): the app is fully
-// offline and updated through APK releases, so the server-side update / force-update / OS checks
-// below are disabled there. (Other platforms behave exactly as before.)
+// Android app: fully offline, updated through APK releases, so no server update checks there.
 const IS_ANDROID_WRAPPER = !!window.AsklyNativeKB;
 
 // ===== STARTUP GATE =====
