@@ -531,6 +531,15 @@ if (IS_GECKO_ANDROID) {
   }
 }
 
+// Android app: the app shrinks the web view by the keyboard height, and Firefox itself keeps the
+// focused field above the keyboard (no scrolling / panning of the page, no manual lift).
+if (NATIVE_KB) {
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp && !/interactive-widget/.test(vp.content)) {
+    vp.setAttribute('content', vp.content + ', interactive-widget=resizes-content');
+  }
+}
+
 // ── FEW-MESSAGES FIX ──────────────────────────────────────────────────────
 // #chatMessages is a flex column. When it only holds a few messages, the
 // extra keyboard padding doesn't make the content overflow — flex simply

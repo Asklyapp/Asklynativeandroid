@@ -924,7 +924,9 @@ public class MainActivity extends Activity implements AppController.Listener {
         int spacer = nativeSpacer ? navBottom : 0;
         int covered = imeBottom > navBottom ? imeBottom - spacer : 0;
         statusSpacer.getLayoutParams().height = top;
-        navSpacer.getLayoutParams().height = spacer;
+        // The keyboard no longer floats over the view: the web view is shrunk by the keyboard height and
+        // Firefox itself keeps the focused field in view (interactive-widget=resizes-content).
+        navSpacer.getLayoutParams().height = spacer + covered;
         statusSpacer.requestLayout();
         navSpacer.requestLayout();
         content.setPadding(0, 0, 0, 0);
@@ -932,8 +934,10 @@ public class MainActivity extends Activity implements AppController.Listener {
         insTop = Math.round(top / density);
         insLeft = Math.round(left / density);
         insRight = Math.round(right / density);
-        insBottom = (fullscreen || nativeSpacer) ? 0 : Math.round(navBottom / density);
-        currentKbDp = Math.round(covered / density);
+        // While the keyboard is open it covers the nav bar, so there is nothing to reserve at the bottom.
+        insBottom = (fullscreen || nativeSpacer || covered > 0) ? 0 : Math.round(navBottom / density);
+        // Page gets 0: the engine already resizes for the keyboard, so the page must not lift anything.
+        currentKbDp = 0;
         sendKeyboardHeight(currentKbDp);
     }
 
