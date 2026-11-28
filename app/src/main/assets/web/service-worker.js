@@ -1,4 +1,4 @@
-const CACHE_NAME = 'askly-v120';
+const CACHE_NAME = 'askly-v121';
 
 const STATIC_ASSETS = [
     '/',
@@ -181,7 +181,6 @@ const STATIC_ASSETS = [
     '/native/app/os/srcc/updt.js',
     '/native/app/os/srcc/version.json',
     '/native/hapticengine.js',
-    '/native/kbengine.js',
     '/native/livemoderation.js',
     '/service-worker.js',
     '/storage/sql-worker.js',
