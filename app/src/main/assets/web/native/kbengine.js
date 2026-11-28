@@ -550,7 +550,9 @@ if (IS_GECKO_ANDROID) {
        it tries to reveal the focused field. body is position:relative so it stays
        the containing block for the absolutely positioned soft keyboard. Only
        #chatMessages and other inner scrollers scroll. */
-    ${window.AsklyNativeKB ? '' : `html { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    ${window.AsklyNativeKB ? `html { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    body { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0;
+           overflow: hidden; overscroll-behavior: none; }` : `html { height: 100%; overflow: hidden; overscroll-behavior: none; }
     body { position: relative; width: 100%; height: 100%; margin: 0;
            overflow: hidden; overscroll-behavior: none; }`}
     #chatMessages { overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: 0 !important; }
@@ -601,7 +603,7 @@ function invisibleFocus(el, opts, fade = '0.50s') {
 }
 
 HTMLElement.prototype.focus = function (opts) {
-  if (window.AsklyNativeKB) return nativeFocus.call(this, opts);   // Android app: plain focus
+  if (window.AsklyNativeKB) return nativeFocus.call(this, Object.assign({ preventScroll: true }, opts));   // Android app: plain focus
   // Chat input on iOS: the REAL focus always goes to the proxy at the top.
   if (!internalFocus && !proxySwitching && useProxy() && (this === messageInput || proxyEligible(this))) {
     if (!(proxyFocused() && target === this)) focusProxy(undefined, this);
