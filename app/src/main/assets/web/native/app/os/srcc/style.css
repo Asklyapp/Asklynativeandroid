@@ -1407,11 +1407,6 @@ body.light-mode .chat-date-separator .chat-date-separator-pill {
     width: 100%;
     bottom: 0 !important;
     height: 100%;
-    will-change: transform !important;
-    transition: transform 0.4s ease-out;
-
-    /* Mask cold-start PWA layout shift on iOS */
-    animation: pwaColdStartFade 300ms ease-out forwards;
 }
 
 @keyframes pwaColdStartFade {
@@ -12710,7 +12705,7 @@ html.is-duo-folded #duoRail {
     position: fixed;
     top: 0; bottom: 0;
     left: 100%;                      /* directly right of the (shifted) app */
-    min-height: 100dvh;
+    min-height: 100vh;
     width: var(--duo-rail-w);
     z-index: 2147483000;
     display: flex;
@@ -13719,4 +13714,4 @@ body.light-mode #finderScreen { --f-bg: #fff; --f-field: #efefef; --f-text: #000
    The app runs full screen under the system navigation bar and reports its height as
    --native-nav-bottom (0px outside the app, and 0px while the keyboard is open). */
 .app-container { height: calc(100vh - var(--native-nav-bottom, 0px)); }
-.screen { min-height: calc(100dvh - var(--native-nav-bottom, 0px)); }
+.screen { min-height: calc(100vh - var(--native-nav-bottom, 0px)); }
