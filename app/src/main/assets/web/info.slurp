@@ -1,0 +1,10 @@
+slurp-info 1
+id: com.slurp.askly
+name: Askly
+version: 1.0.0
+developer: Slurp OS
+description: idk.
+icon: icns/sys/icn.png
+entry: native/app/os/srcc/home.html
+sdk: 1.6
+status: light

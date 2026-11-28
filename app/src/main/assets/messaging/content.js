@@ -40,4 +40,19 @@
     }
     send(msg);
   }, window, { defineAs: "setSystemBars" });
+
+  // App -> page: the app opens the keyboard over the web view and reports its height here.
+  // window.AsklyNativeKB tells the web app to use this instead of the viewport size.
+  window.wrappedJSObject.AsklyNativeKB = true;
+  try {
+    var kbPort = browser.runtime.connect();
+    kbPort.onMessage.addListener(function (m) {
+      if (!m || m.type !== "keyboard") return;
+      var h = Math.max(0, +m.height || 0);
+      document.documentElement.style.setProperty("--native-kb-h", h + "px");
+      window.dispatchEvent(new window.CustomEvent("askly-native-kb", {
+        detail: cloneInto({ height: h, open: h > 0 }, window)
+      }));
+    });
+  } catch (e) {}
 })();

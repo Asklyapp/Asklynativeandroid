@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="applicable-device" content="pc,mobile">
+<meta name="referrer" content="strict-origin">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark light">
+
+<link rel="apple-touch-icon" sizes="180x180" href="/icns/sys/icn.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icns/sys/icn.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icns/sys/icn.png">
+<link rel="manifest" href="/native/app/os/src/manifest.json">
+
+<script>
+    // Set before first paint so each platform only ever sees its own store.
+    if (/Android/i.test(navigator.userAgent)) {
+        document.documentElement.classList.add('is-android');
+        document.title = 'Askly - Yap and ask - Apps on Google Play';
+    }
+</script>
+
+<title>Askly - Yap and ask | App Store</title>
+<meta name="description" content="Download Askly - the Q&A community app where you can ask questions and get private 1-on-1 answers from real people. Connect, learn, and share knowledge.">
+<link rel="canonical" href="https://asklyapp.netlify.app">
+<meta name="apple:title" content="Askly - Q&A Community | App Store">
+<meta name="apple:description" content="Ask questions, get private answers. Connect with a community that cares.">
+<meta property="og:title" content="Askly - Q&A Community | App Store">
+<meta property="og:description" content="Ask questions, get private answers. Connect with a community that cares.">
+<meta property="og:site_name" content="App Store">
+<meta property="og:url" content="https://asklyapp.vercel.app">
+<meta property="og:image" content="/icns/sys/icn.png">
+<meta property="og:image:alt" content="Askly on the App Store">
+<meta property="og:locale" content="en_GB">
+
+<link rel="preconnect" href="//www.apple.com/wss/fonts" crossorigin="anonymous">
+<link rel="stylesheet" href="//www.apple.com/wss/fonts?families=SF+Pro,v4|SF+Pro+Icons,v1&display=swap" type="text/css">
+<link rel="stylesheet" href="css/index~C-lllyUtRG.css">
+
+<style>
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; -webkit-font-smoothing: antialiased; }
+    button { font-family: inherit; }
+    .android-view { display: none; }
+    .is-android .android-view { display: block; }
+    .is-android .ios-view { display: none; }
+    .shots { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+    .shots::-webkit-scrollbar { display: none; }
+    .shots img { display: block; flex: none; scroll-snap-align: start; }
+
+    /* ================= iOS · App Store (iOS 26) ================= */
+    .ios-view {
+        --bg: #000; --line: #38383a; --text: #fff; --sub: rgba(235,235,245,.6); --blue: #0a84ff;
+        background: var(--bg); color: var(--text); min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+    }
+    .ios-page { max-width: 640px; margin: 0 auto; padding: 0 20px; }
+    .ios-hero { display: flex; gap: 16px; padding-top: calc(env(safe-area-inset-top, 0px) + 32px); }
+    .ios-icon { width: 118px; height: 118px; border-radius: 26.4px; flex: none; border: .5px solid rgba(255,255,255,.12); }
+    .ios-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .ios-title h1 { margin: 2px 0 3px; font-size: 22px; line-height: 1.2; font-weight: 700; }
+    .ios-title .sub { margin: 0; font-size: 15px; line-height: 1.3; color: var(--sub); }
+    .ios-get-row { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
+    .ios-get { background: rgba(120,120,128,.36); color: var(--blue); border: 0; border-radius: 999px; min-width: 74px; height: 30px; padding: 0 20px; font-size: 15px; font-weight: 700; letter-spacing: .2px; cursor: pointer; }
+    .ios-get:active { opacity: .6; }
+    .ios-share { background: none; border: 0; color: var(--blue); width: 30px; height: 30px; padding: 0; cursor: pointer; }
+    .ios-share svg { width: 24px; height: 24px; }
+    .ios-strip { display: flex; overflow-x: auto; scrollbar-width: none; margin: 26px -20px 0; padding: 4px 20px; }
+    .ios-strip::-webkit-scrollbar { display: none; }
+    .ios-stat { flex: 1 0 auto; min-width: 104px; padding: 0 16px; border-left: .5px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 5px; }
+    .ios-stat:first-child { border-left: 0; padding-left: 0; }
+    .ios-stat .k { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--sub); text-transform: uppercase; white-space: nowrap; }
+    .ios-stat .v { font-size: 22px; font-weight: 600; color: #aeaeb2; height: 28px; display: flex; align-items: center; }
+    .ios-stat .v svg { width: 26px; height: 26px; }
+    .ios-stat .s { font-size: 12px; color: var(--sub); white-space: nowrap; }
+    .ios-sec { margin-top: 30px; }
+    .ios-sec h2 { margin: 0 0 12px; font-size: 22px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+    .ios-sec h2 .lnk { font-size: 17px; font-weight: 400; color: var(--blue); }
+    .ios-sec .ver { margin: 0 0 10px; font-size: 14px; color: var(--sub); }
+    .ios-sec p { margin: 0 0 12px; font-size: 15px; line-height: 1.4; }
+    .ios-sec ul { margin: 0 0 12px; padding-left: 20px; font-size: 15px; line-height: 1.4; }
+    .ios-shots { margin: 0 -20px; padding: 0 20px; }
+    .ios-shots img { height: 430px; width: auto; border-radius: 26px; border: .5px solid rgba(255,255,255,.12); background: #1c1c1e; }
+    .ios-devs { display: flex; gap: 18px; margin-top: 12px; font-size: 14px; color: var(--sub); align-items: center; }
+    .ios-devs svg { width: 17px; height: 17px; vertical-align: -3px; margin-right: 5px; }
+    .ios-clamp { position: relative; max-height: 90px; overflow: hidden; }
+    .ios-clamp.open { max-height: none; }
+    .ios-more { position: absolute; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, #000 40%); padding: 0 0 0 40px; border: 0; color: var(--blue); font-size: 15px; line-height: 21px; cursor: pointer; }
+    .ios-clamp.open .ios-more { display: none; }
+    .ios-devrow { display: flex; justify-content: space-between; align-items: center; padding: 14px 0 0; margin-top: 14px; border-top: .5px solid var(--line); }
+    .ios-devrow b { display: block; font-size: 17px; font-weight: 400; color: var(--blue); }
+    .ios-devrow span { font-size: 13px; color: var(--sub); }
+    .ios-devrow svg { width: 10px; height: 16px; color: #636366; }
+    .ios-rate { display: flex; gap: 20px; align-items: center; }
+    .ios-rate .big { font-size: 62px; font-weight: 700; line-height: 1; }
+    .ios-rate .of { font-size: 14px; color: var(--sub); text-align: center; margin-top: 4px; }
+    .ios-bars { flex: 1; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+    .ios-bars div { display: flex; align-items: center; gap: 8px; justify-content: flex-end; font-size: 8px; color: var(--sub); letter-spacing: 1px; }
+    .ios-bars i { flex: 1; max-width: 190px; height: 3px; border-radius: 2px; background: #3a3a3c; display: block; }
+    .ios-bars div span { width: 44px; text-align: right; }
+    .ios-rows > div { display: flex; justify-content: space-between; gap: 24px; padding: 12px 0; border-bottom: .5px solid var(--line); font-size: 15px; }
+    .ios-rows .l { color: var(--sub); flex: none; }
+    .ios-rows .r { text-align: right; }
+
+    /* ================= Android · Google Play ================= */
+    .android-view {
+        --bg: #fff; --card: #f1f3f4; --line: #dadce0; --text: #202124; --sub: #5f6368; --green: #01875f; --btn-text: #fff;
+        background: var(--bg); color: var(--text); min-height: 100vh;
+        font-family: 'Google Sans Text', 'Google Sans', Roboto, 'Segoe UI', Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+        .android-view { --bg: #131314; --card: #1f1f20; --line: #3c4043; --text: #e3e3e3; --sub: #9aa0a6; --green: #4fc89b; --btn-text: #00201a; }
+    }
+    .pl-page { max-width: 760px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+    .pl-hero { display: flex; gap: 16px; align-items: center; padding: 8px 0 20px; }
+    .pl-icon { width: 72px; height: 72px; border-radius: 16px; flex: none; }
+    .pl-hero h1 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 500; }
+    .pl-hero .dev { margin: 2px 0 0; font-size: 14px; font-weight: 500; color: var(--green); }
+    .pl-hero .meta { margin: 2px 0 0; font-size: 12px; color: var(--sub); }
+    .pl-stats { display: flex; padding: 4px 0 20px; }
+    .pl-stat { flex: 1; text-align: center; border-right: 1px solid var(--line); padding: 0 6px; }
+    .pl-stat:last-child { border-right: 0; }
+    .pl-stat b { display: block; font-size: 14px; font-weight: 500; }
+    .pl-stat span { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
+    .pl-install {
+        display: block; width: 100%; height: 40px; line-height: 40px; text-align: center; text-decoration: none;
+        background: var(--green); color: var(--btn-text); border-radius: 20px; font-size: 14px; font-weight: 500; letter-spacing: .2px;
+    }
+    .pl-install:active { opacity: .85; }
+    .pl-note { margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: var(--sub); text-align: center; }
+    .pl-shots { margin: 24px -16px 0; padding: 0 16px; }
+    .pl-shots img { height: 300px; width: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+    .pl-sec { margin-top: 28px; }
+    .pl-sec h2 { margin: 0 0 12px; font-size: 18px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+    .pl-sec h2 svg { width: 24px; height: 24px; fill: var(--sub); }
+    .pl-sec p, .pl-sec li { font-size: 14px; line-height: 1.55; color: var(--text); }
+    .pl-sec p { margin: 0 0 12px; }
+    .pl-sec ul { margin: 0 0 12px; padding-left: 20px; }
+    .pl-sec .ver { font-size: 13px; color: var(--sub); margin: 0 0 8px; }
+    .pl-info { background: var(--card); border-radius: 12px; padding: 4px 16px; }
+    .pl-info div { display: flex; justify-content: space-between; gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .pl-info div:last-child { border-bottom: 0; }
+    .pl-info .l { color: var(--sub); flex: none; }
+    .pl-info .r { text-align: right; }
+    @media (min-width: 700px) {
+        .pl-icon { width: 96px; height: 96px; border-radius: 22px; }
+        .pl-hero h1 { font-size: 32px; }
+        .pl-install { width: 200px; }
+        .pl-note { text-align: left; }
+        .pl-shots img { height: 420px; }
+    }
+
+
+    /* FAKE REVIEWS (placeholder styling) */
+    .ios-bars i b { display: block; height: 100%; border-radius: 2px; background: #8e8e93; }
+    .ios-reviews { margin: 18px -20px 0; padding: 0 20px; }
+    .ios-rcard { flex: none; width: min(84%, 300px); background: #1c1c1e; border-radius: 16px; padding: 14px; scroll-snap-align: start; }
+    .ios-rcard .t { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; }
+    .ios-rcard .t span { font-weight: 400; font-size: 13px; color: var(--sub); flex: none; }
+    .ios-rcard .nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ios-rcard .av { width: 24px; height: 24px; flex: none; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 600; }
+    .ios-rcard .av img { width: 100%; height: 100%; object-fit: cover; }
+    .ios-rcard .st { color: #ff9f0a; font-size: 12px; letter-spacing: 1px; margin: 4px 0 2px; }
+    .ios-rcard .au { font-size: 13px; color: var(--sub); margin-bottom: 8px; }
+    .ios-rcard .b { font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+    .pl-rate { display: flex; gap: 20px; align-items: center; margin-bottom: 8px; }
+    .pl-rate .big { font-size: 52px; line-height: 1; font-weight: 400; }
+    .pl-rate .sm { font-size: 12px; color: var(--sub); margin-top: 4px; }
+    .pl-rate .stars { color: var(--green); font-size: 12px; letter-spacing: 1px; margin-top: 6px; }
+    .pl-bars { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+    .pl-bars div { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
+    .pl-bars i { flex: 1; height: 8px; border-radius: 4px; background: var(--card); overflow: hidden; display: block; }
+    .pl-bars b { display: block; height: 100%; background: var(--green); border-radius: 4px; }
+    .pl-rev { padding: 16px 0; }
+    .pl-rev .who { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; }
+    .pl-rev .av { width: 32px; height: 32px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; flex: none; }
+    .pl-rev .meta { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; font-size: 12px; color: var(--sub); }
+    .pl-rev .meta .st { color: var(--green); letter-spacing: 1px; }
+    .pl-rev p { margin: 0 0 12px; }
+    .pl-rev .help { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
+    .pl-rev .help span.c { border: 1px solid var(--line); border-radius: 16px; padding: 6px 14px; color: var(--text); }
+
+    .lnk-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+    .rv-modal { position: fixed; inset: 0; z-index: 10001; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .rv-modal.show { display: block; }
+    .rv-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; font-size: 17px; font-weight: 600; }
+    .rv-head .grow { flex: 1; }
+    .rv-close { background: none; border: 0; font: inherit; cursor: pointer; padding: 6px 4px; }
+    .rv-body { max-width: 640px; margin: 0 auto; padding: 8px 20px calc(40px + env(safe-area-inset-bottom, 0px)); }
+    .ios-view .rv-modal { background: #000; color: #fff; }
+    .ios-view .rv-head { background: rgba(0,0,0,.9); border-bottom: .5px solid var(--line); }
+    .ios-view .rv-close { color: var(--blue); font-weight: 400; }
+    .rv-body .ios-rcard { width: 100%; margin-bottom: 12px; }
+    .android-view .rv-modal { background: var(--bg); color: var(--text); }
+    .android-view .rv-head { background: var(--bg); font-weight: 500; font-size: 20px; }
+    .android-view .rv-close { color: var(--text); width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
+    .android-view .rv-close svg { width: 24px; height: 24px; fill: currentColor; }
+
+    /* ================= Install sheet (iOS) ================= */
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); z-index: 10000; display: none; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .modal.show { display: flex; }
+    .sheet { background: #1c1c1e; color: #f5f5f7; width: 100%; max-width: 420px; border-radius: 28px; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+    .sheet h3 { margin: 0 0 16px; font-size: 20px; font-weight: 700; text-align: center; }
+    .sheet p { margin: 0 0 12px; font-size: 15px; line-height: 1.5; color: rgba(255,255,255,.85); }
+    .sheet .warn { color: #fbbf24; font-size: 13px; padding: 12px; background: rgba(251,191,36,.1); border-radius: 12px; border: 1px solid rgba(251,191,36,.25); margin-top: 16px; }
+    .sheet button { width: 100%; height: 50px; margin-top: 8px; border: 0; border-radius: 14px; background: #0a84ff; color: #fff; font-size: 17px; font-weight: 600; cursor: pointer; }
+    @media (min-width: 700px) { .modal { align-items: center; } }
+</style>
+</head>
+
+<body>
+
+<!-- ============ iOS: App Store ============ -->
+<div class="ios-view" id="iosView">
+    <div class="ios-page">
+        <header class="ios-hero">
+            <img src="/icns/sys/icn.png" alt="Askly app icon" class="ios-icon">
+            <div class="ios-title">
+                <h1>Askly</h1>
+                <p class="sub">Yap and ask</p>
+                <div class="ios-get-row">
+                    <button type="button" id="getBtn" class="ios-get">GET</button>
+                    <button type="button" id="shareBtn" class="ios-share" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v7A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg></button>
+                </div>
+            </div>
+        </header>
+
+        <div class="ios-strip">
+            <div class="ios-stat"><div class="k">128 Ratings</div><div class="v">4.5</div><div class="s">&#9733;&#9733;&#9733;&#9733;&#9733;</div></div>
+            <div class="ios-stat"><div class="k">Age</div><div class="v">13+</div><div class="s">Years Old</div></div>
+            <div class="ios-stat"><div class="k">Category</div>
+                <div class="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17.5 13.6c2.2.2 3.8 1.8 3.8 4.4"/></svg></div>
+                <div class="s">Social Networking</div></div>
+            <div class="ios-stat"><div class="k">Developer</div>
+                <div class="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c0-4 3.4-6.3 7.5-6.3s7.5 2.3 7.5 6.3"/></svg></div>
+                <div class="s">Askly</div></div>
+            <div class="ios-stat"><div class="k">Language</div><div class="v">EN</div><div class="s">English</div></div>
+            <div class="ios-stat"><div class="k">Size</div><div class="v">25</div><div class="s">MB</div></div>
+        </div>
+
+        <section class="ios-sec">
+            <h2>What&rsquo;s New</h2>
+            <p class="ver">Version 4.1.1</p>
+            <p>Version 4.1.1 (it's not starting with version 1 cause im too lazy to revert it to 1 for release)</p>
+            <ul><li>PR version (Public release)</li></ul>
+        </section>
+
+        <section class="ios-sec">
+            <h2>Preview</h2>
+            <div class="shots ios-shots" data-shots></div>
+            <div class="ios-devs">
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>iPhone</span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/></svg>iPad</span>
+                <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M12 5.5v13"/></svg>iPhone Duo</span>
+            </div>
+        </section>
+
+        <section class="ios-sec">
+            <div class="ios-clamp" id="iosDesc">
+                <p>Welcome to Askly! a Q&amp;A Platform I have been building for over 2 years now, and I am so excited to finally share it with others and see where it goes :)</p>
+                <p>Askly allows you to post questions and interact with people who rely to them privately.</p>
+                <ul>
+                    <li>Ask any question and get real answers from real people</li>
+                    <li>Private 1-on-1 conversations with each responder</li>
+                    <li>Works offline It's very native</li>
+                    <li>Send Super stars</li>
+                </ul>
+                <p>Whether you're seeking advice, looking for recommendations, or just curious about something, Askly connects you with real people who may be able to help</p>
+                <button type="button" class="ios-more" id="iosMore">more</button>
+            </div>
+            <div class="ios-devrow"><div><b>Askly</b><span>Developer</span></div><svg viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 6-6 6"/></svg></div>
+        </section>
+
+        <section class="ios-sec">
+            <h2>Ratings &amp; Reviews <button type="button" class="lnk lnk-btn" id="iosSeeAll">See All</button></h2>
+            <!-- FAKE DATA: placeholder ratings and reviews -->
+            <div class="ios-rate">
+                <div><div class="big">4.5</div><div class="of">out of 5</div></div>
+                <div class="ios-bars">
+                    <div><span>★★★★★</span><i><b style="width:69%"></b></i></div>
+                    <div><span>★★★★</span><i><b style="width:19%"></b></i></div>
+                    <div><span>★★★</span><i><b style="width:7%"></b></i></div>
+                    <div><span>★★</span><i><b style="width:3%"></b></i></div>
+                    <div><span>★</span><i><b style="width:2%"></b></i></div>
+                    <div style="font-size:13px;letter-spacing:0;padding-top:4px">128 Ratings</div>
+                </div>
+            </div>
+            <div class="shots ios-reviews" id="iosReviews"></div>
+        </section>
+
+        <section class="ios-sec">
+            <h2>Information</h2>
+            <div class="ios-rows">
+                <div><span class="l">Seller</span><span class="r">Askly</span></div>
+                <div><span class="l">Size</span><span class="r">25 MB</span></div>
+                <div><span class="l">Category</span><span class="r">Social Networking</span></div>
+                <div><span class="l">Compatibility</span><span class="r">iPhone &ndash; iOS 15.4 or later<br>iPad &ndash; iPadOS 15.4 or later<br>iPhone Duo &ndash; Supported</span></div>
+                <div><span class="l">Languages</span><span class="r">English</span></div>
+                <div><span class="l">Age Rating</span><span class="r">13+</span></div>
+                <div><span class="l">Copyright</span><span class="r">&copy; Askly 2026</span></div>
+                <div><span class="l">Price</span><span class="r">Free</span></div>
+                <div><span class="l">Privacy Policy</span><span class="r">Askly app &gt; Settings &gt; T&amp;C &amp; PP<br>(Will be available here soon)</span></div>
+            </div>
+            <p style="margin-top:14px;font-size:12px;color:var(--sub)">Conversations, Feed Items and Images can make Askly heavier.</p>
+        </section>
+    </div>
+
+    <div class="rv-modal" id="iosRvModal">
+        <div class="rv-head"><span>Ratings &amp; Reviews</span><span class="grow"></span><button type="button" class="rv-close" data-close="iosRvModal">Done</button></div>
+        <div class="rv-body" id="iosAll"></div>
+    </div>
+</div>
+
+<!-- ============ Android: Google Play ============ -->
+<div class="android-view">
+
+    <div class="pl-page">
+        <header class="pl-hero">
+            <img src="/icns/sys/icn.png" alt="Askly app icon" class="pl-icon">
+            <div>
+                <h1>Askly - Yap and ask</h1>
+                <p class="dev">Askly</p>
+                <p class="meta">Social Networking</p>
+            </div>
+        </header>
+
+        <div class="pl-stats">
+            <div class="pl-stat"><b>4.5 &#9733;</b><span>128 reviews</span></div>
+            <div class="pl-stat"><b>80 MB</b><span>Size</span></div>
+            <div class="pl-stat"><b>13+</b><span>Rated for 13+</span></div>
+        </div>
+
+        <a href="#" id="installBtn" class="pl-install" download="Askly.apk">Install</a>
+        <p class="pl-note">Android 9 and up &bull; If Android asks, allow installs from your browser.</p>
+
+        <div class="shots pl-shots" data-shots></div>
+
+        <section class="pl-sec">
+            <h2>About this app <svg viewBox="0 0 24 24"><path d="M12 4l-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8z"/></svg></h2>
+            <p>Welcome to Askly! a Q&amp;A Platform I have been building for over 2 years now, and I am so excited to finally share it with others and see where it goes :)</p>
+            <p>Askly allows you to post questions and interact with people who rely to them privately.</p>
+            <ul>
+                <li>Ask any question and get real answers from real people</li>
+                <li>Private 1-on-1 conversations with each responder</li>
+                <li>Works offline It's very native</li>
+                <li>Send Super stars</li>
+            </ul>
+            <p>Whether you're seeking advice, looking for recommendations, or just curious about something, Askly connects you with real people who may be able to help</p>
+        </section>
+
+        <section class="pl-sec">
+            <h2><button type="button" class="lnk-btn" id="plSeeAll" aria-label="See all reviews" style="display:flex;width:100%;justify-content:space-between;align-items:center;font:inherit;color:inherit">Ratings and reviews <svg viewBox="0 0 24 24"><path d="M12 4l-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8z"/></svg></button></h2>
+            <!-- FAKE DATA: placeholder ratings and reviews -->
+            <div class="pl-rate">
+                <div><div class="big">4.5</div><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><div class="sm">128 reviews</div></div>
+                <div class="pl-bars">
+                <div><span>5</span><i><b style="width:69%"></b></i></div>
+                <div><span>4</span><i><b style="width:19%"></b></i></div>
+                <div><span>3</span><i><b style="width:7%"></b></i></div>
+                <div><span>2</span><i><b style="width:3%"></b></i></div>
+                <div><span>1</span><i><b style="width:2%"></b></i></div>
+                </div>
+            </div>
+            <div id="plReviews"></div>
+        </section>
+
+        <section class="pl-sec">
+            <h2>What&rsquo;s new</h2>
+            <p class="ver">Version 4.1.1</p>
+            <p><strong>Version 4.1.1 (it's not starting with version 1 cause im too lazy to revert it to 1 for release)</strong></p>
+            <ul><li>PR version (Public release)</li></ul>
+        </section>
+
+        <section class="pl-sec">
+            <h2>App info</h2>
+            <div class="pl-info">
+                <div><span class="l">Version</span><span class="r">4.1.1</span></div>
+                <div><span class="l">Requires Android</span><span class="r">9 and up</span></div>
+                <div><span class="l">Size</span><span class="r">80 MB</span></div>
+                <div><span class="l">Offered by</span><span class="r">Askly</span></div>
+                <div><span class="l">Content rating</span><span class="r">13+</span></div>
+                <div><span class="l">Price</span><span class="r">Free</span></div>
+                <div><span class="l">Copyright</span><span class="r">&copy; Askly 2026</span></div>
+                <div><span class="l">Privacy policy</span><span class="r">Askly app &gt; Settings &gt; T&amp;C &amp; PP<br>(Will be available here soon)</span></div>
+            </div>
+        </section>
+    </div>
+    <div class="rv-modal" id="plRvModal">
+        <div class="rv-head"><button type="button" class="rv-close" data-close="plRvModal" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button><span>Ratings and reviews</span></div>
+        <div class="rv-body" id="plAll"></div>
+    </div>
+</div>
+
+<!-- iOS install instructions -->
+<div id="installModal" class="modal">
+    <div class="sheet">
+        <h3>Install Askly</h3>
+        <p><strong>Step 1:</strong> Tap the Share button</p>
+        <p><strong>Step 2:</strong> Click "Add to home screen"</p>
+        <p class="warn">&#9888;&#65039; Important: Don't click add until you see the Askly icon!<br>And make sure Web App is selected for iOS 26 and up</p>
+        <button type="button" id="closeInstallModal">Got it!</button>
+    </div>
+</div>
+
+<script>
+    // Screenshots (shared by both stores)
+    document.querySelectorAll('[data-shots]').forEach(function (row) {
+        for (var i = 1; i <= 5; i++) {
+            var img = document.createElement('img');
+            img.src = '/S/s' + i + '.PNG';
+            img.alt = 'Screenshot ' + i;
+            img.onerror = function () { this.style.display = 'none'; };
+            row.appendChild(img);
+        }
+    });
+
+
+    // ---------- Reviews (from the Cloudflare worker) ----------
+    var REVIEWS_API = 'https://askly-reviews.tvmbdfj6x8.workers.dev';   // <- put your worker URL here
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function stars(n) { return '\u2605\u2605\u2605\u2605\u2605'.slice(0, n) + '\u2606\u2606\u2606\u2606\u2606'.slice(0, 5 - n); }
+    function fmtDate(iso) {
+        var d = new Date(iso);
+        return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function safeImg(u) { return typeof u === 'string' && /^https:\/\//i.test(u) ? u : ''; }
+
+    var iosR = document.getElementById('iosReviews');
+    var plR = document.getElementById('plReviews');
+    var iosAll = document.getElementById('iosAll');
+    var plAll = document.getElementById('plAll');
+    var colors = ['#7b57d6', '#0f9d58', '#d9480f', '#1a73e8', '#c2185b'];
+
+    // Avatar circle: profile picture if there is one, otherwise the first letter
+    function avatarHtml(r, i) {
+        var img = safeImg(r.avatar);
+        var letter = esc(String(r.name).charAt(0).toUpperCase());
+        var bg = colors[i % 5];
+        if (!img) return '<span class="av" style="background:' + bg + '">' + letter + '</span>';
+        return '<span class="av" style="background:' + bg + '"><img src="' + esc(img) + '" alt="" referrerpolicy="no-referrer" data-l="' + letter + '" onerror="this.replaceWith(this.dataset.l)"></span>';
+    }
+    function iosCard(r) {
+        return '<div class="ios-rcard"><div class="t"><span class="nm">' + avatarHtml(r, 0) + esc(r.name) + '</span><span>' + esc(fmtDate(r.date)) + '</span></div>' +
+            '<div class="st">' + stars(r.rating) + '</div>' + (r.text ? '<div class="b">' + esc(r.text) + '</div>' : '') + '</div>';
+    }
+    function plItem(r, i) {
+        var img = safeImg(r.avatar);
+        var inner = img
+            ? '<img src="' + esc(img) + '" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover" data-l="' + esc(String(r.name).charAt(0).toUpperCase()) + '" onerror="this.replaceWith(this.dataset.l)">'
+            : esc(String(r.name).charAt(0).toUpperCase());
+        return '<div class="pl-rev"><div class="who"><span class="av" style="background:' + colors[i % 5] + ';overflow:hidden">' + inner + '</span>' + esc(r.name) + '</div>' +
+            '<div class="meta"><span class="st">' + stars(r.rating) + '</span>' + esc(fmtDate(r.date)) + '</div>' + (r.text ? '<p>' + esc(r.text) + '</p>' : '') + '</div>';
+    }
+
+    // Rating summary (header numbers + bars), from the manifest's running totals
+    function setText(sel, txt) { document.querySelectorAll(sel).forEach(function (el) { el.textContent = txt; }); }
+    function applySummary(m) {
+        var hist = (m && m.hist) || [0, 0, 0, 0, 0];
+        var total = hist.reduce(function (a, b) { return a + b; }, 0);
+        var avg = total ? hist.reduce(function (a, c, i) { return a + c * (i + 1); }, 0) / total : 0;
+        var avgTxt = total ? avg.toFixed(1) : '\u2013';
+        var count = total.toLocaleString();
+        setText('.ios-strip .ios-stat:first-child .k', total ? count + (total === 1 ? ' Rating' : ' Ratings') : 'No Ratings');
+        setText('.ios-strip .ios-stat:first-child .v', avgTxt);
+        setText('.ios-rate .big', avgTxt);
+        setText('.pl-stat:first-child b', avgTxt + ' \u2605');
+        setText('.pl-stat:first-child span', total ? count + (total === 1 ? ' review' : ' reviews') : 'No reviews');
+        setText('.pl-rate .big', avgTxt);
+        setText('.pl-rate .sm', total ? count + (total === 1 ? ' review' : ' reviews') : 'No reviews');
+        var iosRows = document.querySelectorAll('.ios-bars > div');
+        var plRows = document.querySelectorAll('.pl-bars > div');
+        for (var s = 5; s >= 1; s--) {
+            var pct = total ? Math.round(hist[s - 1] / total * 100) : 0;
+            var row = 5 - s;
+            var b1 = iosRows[row] && iosRows[row].querySelector('b'); if (b1) b1.style.width = pct + '%';
+            var b2 = plRows[row] && plRows[row].querySelector('b'); if (b2) b2.style.width = pct + '%';
+        }
+        if (iosRows[5]) iosRows[5].textContent = total ? count + (total === 1 ? ' Rating' : ' Ratings') : 'No Ratings';
+    }
+    applySummary(null);   // never show placeholder numbers while loading
+
+    // "Load more" fetches the next-older JSON file (N-1) through the worker
+    var shown = 0, nextFile = null, loadingFile = false;
+    var iosMore = document.createElement('button');
+    var plMore = document.createElement('button');
+    iosMore.type = plMore.type = 'button';
+    iosMore.textContent = plMore.textContent = 'Load more';
+    iosMore.style.cssText = 'display:none;margin:16px auto;padding:10px 22px;border:0;border-radius:20px;font:inherit;font-weight:600;background:#0a84ff;color:#fff;cursor:pointer';
+    plMore.style.cssText = 'display:none;margin:16px auto;padding:10px 22px;border:0;border-radius:20px;font:inherit;font-weight:600;background:#01875f;color:#fff;cursor:pointer';
+
+    function api(path) {
+        return fetch(REVIEWS_API + path).then(function (r) {
+            if (!r.ok) throw new Error('http ' + r.status);
+            return r.json();
+        });
+    }
+    function showMoreButtons(label) {
+        var show = nextFile !== null;
+        [iosMore, plMore].forEach(function (b) { b.style.display = show ? 'block' : 'none'; b.textContent = label || 'Load more'; b.disabled = false; });
+        iosAll.appendChild(iosMore); plAll.appendChild(plMore);   // keep the button last
+    }
+    function addReviews(list, isFirst) {
+        list.slice().reverse().forEach(function (r) {            // files are oldest -> newest; show newest first
+            if (isFirst && shown < 5) { iosR.insertAdjacentHTML('beforeend', iosCard(r)); plR.insertAdjacentHTML('beforeend', plItem(r, shown)); }
+            iosAll.insertAdjacentHTML('beforeend', iosCard(r));
+            plAll.insertAdjacentHTML('beforeend', plItem(r, shown));
+            shown++;
+        });
+    }
+    function loadFile(n, isFirst) {
+        if (loadingFile) return;
+        loadingFile = true;
+        [iosMore, plMore].forEach(function (b) { b.disabled = true; b.textContent = 'Loading\u2026'; });
+        api('/file/' + n).then(function (d) {
+            addReviews(d.reviews || [], isFirst);
+            nextFile = d.hasMore ? n - 1 : null;
+            showMoreButtons();
+        }).catch(function () {
+            nextFile = n;                                         // let them retry the same file
+            showMoreButtons('Couldn\u2019t load. Tap to retry');
+        }).then(function () { loadingFile = false; });
+    }
+    iosMore.addEventListener('click', function () { if (nextFile !== null) loadFile(nextFile, false); });
+    plMore.addEventListener('click', function () { if (nextFile !== null) loadFile(nextFile, false); });
+
+    api('/manifest').then(function (m) {
+        applySummary(m);
+        if (m.latest > 0) loadFile(m.latest, true);
+    }).catch(function () { /* page just shows no reviews if the worker is unreachable */ });
+
+    // See All / close
+    function toggleReviews(id, open) {
+        document.getElementById(id).classList.toggle('show', open);
+        document.body.style.overflow = open ? 'hidden' : '';
+    }
+    document.getElementById('iosSeeAll').addEventListener('click', function () { toggleReviews('iosRvModal', true); });
+    document.getElementById('plSeeAll').addEventListener('click', function () { toggleReviews('plRvModal', true); });
+    document.querySelectorAll('[data-close]').forEach(function (b) {
+        b.addEventListener('click', function () { toggleReviews(b.getAttribute('data-close'), false); });
+    });
+
+    // Android: Install downloads the APK directly.
+    var APK_URL = 'https://github.com/Asklyapp/AsklyApk/releases/download/Askly/Askly.apk';
+    document.getElementById('installBtn').href = APK_URL;
+
+    // iPhone / everything else: GET opens the Add to Home Screen steps (web app).
+    var modal = document.getElementById('installModal');
+    function openInstall() { modal.classList.add('show'); }
+    document.getElementById('getBtn').addEventListener('click', openInstall);
+    document.getElementById('closeInstallModal').addEventListener('click', function () { modal.classList.remove('show'); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('show'); });
+
+    // App Store: "more" on the description, share button
+    document.getElementById('iosMore').addEventListener('click', function () {
+        document.getElementById('iosDesc').classList.add('open');
+    });
+    document.getElementById('shareBtn').addEventListener('click', function () {
+        if (navigator.share) navigator.share({ title: 'Askly', url: location.href }).catch(function () {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(location.href).catch(function () {});
+    });
+</script>
+<script defer src="js/focus-visible.min.js"></script>
+</body>
+</html>

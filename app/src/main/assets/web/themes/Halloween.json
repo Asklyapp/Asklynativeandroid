@@ -1,0 +1,213 @@
+{
+  "_notes": "Halloween theme with jack-o-lantern orange bubbles, witchy purple voice notes, ember-only falling effect, Halloween Settings icon colors, static pumpkins, and thin streaming blood droplets over icons.",
+  "id": "halloween",
+  "name": "Halloween",
+  "version": 1,
+  "priority": 10,
+  "schedule": {
+    "start": "0000-11-13",
+    "end": "0000-2-25",
+    "repeatYearly": true
+  },
+  "colors": {
+    
+    "bubbleOwn": "linear-gradient(135deg, #F97316, #C2410C)",
+      "voiceNote": ["#EA580C", "#9A3412"],
+  "voiceNoteShadow": "0 4px 12px rgba(234, 88, 12, 0.35)",
+  "voiceNotePlay": "#EA580C",
+
+    "bubbleOwnText": "#FFFFFF",
+    "bubbleOwnShadow": "0 4px 12px rgba(249, 115, 22, 0.30)",
+    "bubbleOther": "#272033",
+    "sendButton": "#F97316",
+    "recordingButton": "#DC2626",
+    "accent": "#F97316",
+    "navActive": "#F97316",
+    "backButton": "#F97316",
+    "settingsIcons": {
+      "blue": "#F97316",
+      "purple": "#7C3AED",
+      "orange": "#DC2626",
+      "green": "#65A30D",
+      "pink": "#991B1B",
+      "indigo": "#4C1D95",
+      "teal": "#0F766E",
+      "gray": "#3F3F46"
+    }
+  },
+  "icons": [
+    
+    
+    
+        {
+      "selector": ".chat-date-separator-pill",
+      "overlay": {
+        "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15 7 C15 4 17 3 19 4 L18 8 Z' fill='%2316A34A'/%3E%3Cellipse cx='16' cy='18' rx='11' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='16' cy='18' rx='7' ry='9' fill='%23F97316'/%3E%3Cellipse cx='16' cy='18' rx='3.2' ry='9' fill='%23FB923C'/%3E%3Cpolygon points='11,15 13,13 14.5,15' fill='%23431407'/%3E%3Cpolygon points='17.5,15 19,13 21,15' fill='%23431407'/%3E%3Cpath d='M11 20 Q13.5 23 16 20 Q18.5 23 21 20 Q18.5 24.5 16 22 Q13.5 24.5 11 20 Z' fill='%23431407'/%3E%3C/svg%3E",
+        "position": "top",
+        "size": 20,
+        "offsetX": 0,
+        "offsetY": -11,
+        "rotate": 0
+      }
+    },
+
+    
+    
+    
+    
+    
+    {
+      
+      "selector": "#settingsBtn .tab-icon",
+      "overlay": {
+        "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15 7 C15 4 18 3 19 4 C18 6 17 7 17 8 Z' fill='%2316A34A'/%3E%3Cellipse cx='10' cy='18' rx='6' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='22' cy='18' rx='6' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='16' cy='18' rx='6.5' ry='9.5' fill='%23F97316'/%3E%3Cpolygon points='10,15 12,12 14,15' fill='%23FEF08A'/%3E%3Cpolygon points='18,15 20,12 22,15' fill='%23FEF08A'/%3E%3Cpath d='M10 20 Q13 23 16 20 Q19 23 22 20 Q19 24 16 22 Q13 24 10 20 Z' fill='%23FEF08A'/%3E%3C/svg%3E",
+        "position": "top-right",
+        "size": 22,
+        "offsetX": 6,
+        "offsetY": -8,
+        "rotate": 12
+      }
+    },
+    {
+      "selector": ".friends-bar-title",
+      "overlay": {
+        "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15 7 C15 4 18 3 19 4 C18 6 17 7 17 8 Z' fill='%2316A34A'/%3E%3Cellipse cx='10' cy='18' rx='6' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='22' cy='18' rx='6' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='16' cy='18' rx='6.5' ry='9.5' fill='%23F97316'/%3E%3Cpolygon points='10,15 12,12 14,15' fill='%23FEF08A'/%3E%3Cpolygon points='18,15 20,12 22,15' fill='%23FEF08A'/%3E%3Cpath d='M10 20 Q13 23 16 20 Q19 23 22 20 Q19 24 16 22 Q13 24 10 20 Z' fill='%23FEF08A'/%3E%3C/svg%3E",
+        "position": "bottom-left",
+        "size": 22,
+        "offsetX": 12,
+        "offsetY": 6,
+        "rotate": -12
+      }
+    },
+
+
+    {
+      "selector": "#navHomeBtn .tab-icon",
+      "overlay": {
+        "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15 7 C15 4 18 3 19 4 C18 6 17 7 17 8 Z' fill='%2316A34A'/%3E%3Cellipse cx='10' cy='18' rx='6' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='22' cy='18' rx='6' ry='9' fill='%23EA580C'/%3E%3Cellipse cx='16' cy='18' rx='6.5' ry='9.5' fill='%23F97316'/%3E%3Cpolygon points='10,15 12,12 14,15' fill='%23FEF08A'/%3E%3Cpolygon points='18,15 20,12 22,15' fill='%23FEF08A'/%3E%3Cpath d='M10 20 Q13 23 16 20 Q19 23 22 20 Q19 24 16 22 Q13 24 10 20 Z' fill='%23FEF08A'/%3E%3C/svg%3E",
+        "position": "top-left",
+        "size": 20,
+        "offsetX": -5,
+        "offsetY": -7,
+        "rotate": -12
+      }
+    },
+       
+    {
+      "selector": "#sendBtn",
+      "overlay": {
+        "image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 32'%3E%3Cstyle%3E.s1%7Btransform-origin:7px 2px;animation:streak 2.8s ease-in-out infinite%7D.s2%7Btransform-origin:15px 1px;animation:streak 3.4s ease-in-out .9s infinite%7D.s3%7Btransform-origin:22px 3px;animation:streak 3s ease-in-out 1.7s infinite%7D.r1%7Banimation:rain 2.4s cubic-bezier(.4,0,.9,.7) infinite%7D.r2%7Banimation:rain 2.4s cubic-bezier(.4,0,.9,.7) .8s infinite%7D.r3%7Banimation:rain 2.4s cubic-bezier(.4,0,.9,.7) 1.6s infinite%7D@keyframes streak%7B0%25,100%25%7Btransform:scaleY(.85)%7D50%25%7Btransform:scaleY(1.18)%7D%7D@keyframes rain%7B0%25%7Btransform:translateY(0) scale(.6);opacity:0%7D15%25%7Btransform:translateY(3px) scale(1);opacity:.95%7D85%25%7Btransform:translateY(21px) scale(.95);opacity:.9%7D100%25%7Btransform:translateY(25px) scale(.5);opacity:0%7D%7D@media(prefers-reduced-motion:reduce)%7B.s1,.s2,.s3,.r1,.r2,.r3%7Banimation:none%7D%7D%3C/style%3E%3Cpath class='s1' d='M7 2 C7.8 2 8.2 7 8 11 C7.8 13.5 6.2 13.5 6 11 C5.8 7 6.2 2 7 2 Z' fill='%23DC2626'/%3E%3Cpath class='s2' d='M15 1 C15.9 1 16.4 8 16.1 14 C15.9 16.5 14.1 16.5 13.9 14 C13.6 8 14.1 1 15 1 Z' fill='%23B91C1C'/%3E%3Cpath class='s3' d='M22 3 C22.7 3 23.1 7 22.9 10.5 C22.7 12.5 21.3 12.5 21.1 10.5 C20.9 7 21.3 3 22 3 Z' fill='%23DC2626'/%3E%3Cpath class='r1' d='M15 4 C16.1 6.2 16.5 7.4 15 8.6 C13.5 7.4 13.9 6.2 15 4 Z' fill='%23EF4444'/%3E%3Cpath class='r2' d='M7 3 C8 5 8.3 6 7 7.1 C5.7 6 6 5 7 3 Z' fill='%23DC2626'/%3E%3Cpath class='r3' d='M22 4 C22.9 5.8 23.2 6.8 22 7.8 C20.8 6.8 21.1 5.8 22 4 Z' fill='%23EF4444'/%3E%3C/svg%3E",
+        "position": "top-right",
+        "size": 24,
+        "offsetX": 0,
+        "offsetY": -2,
+        "rotate": 0
+      }
+    }
+  ],
+  "text": [
+    {
+      "selector": "#navSearchInput",
+      "placeholder": "Search spooky questions..."
+    },
+    {
+      "selector": "#modalQuestionInput",
+      "placeholder": "Ask something eerie..."
+    }
+  ],
+  "rules": [
+    
+    
+    
+        {
+      "selector": ".chat-intro-banner, .Chat-intro-banner",
+      "style": {
+        "background": "linear-gradient(135deg, #431407 0%, #7C2D12 50%, #9A3412 100%)",
+        "border": "1px solid rgba(251, 146, 60, 0.50)",
+        "box-shadow": "0 6px 18px rgba(234, 88, 12, 0.25)",
+        "color": "#FFEDD5"
+      }
+    },
+    {
+      "selector": ".chatIntroOwl",
+      "style": {
+        "filter": "drop-shadow(0 0 10px rgba(249, 115, 22, 0.65))"
+      }
+    },
+
+    
+    
+    
+        {
+      "selector": ".friend-request-card",
+      "style": {
+        "background": "linear-gradient(135deg, #EA580C 0%, #9A3412 100%)",
+        "border": "1px solid rgba(251, 146, 60, 0.45)",
+        "box-shadow": "0 6px 18px rgba(234, 88, 12, 0.28)"
+      }
+    },
+
+    {
+      "selector": ".tab-item.active .tab-icon",
+      "style": {
+        "filter": "drop-shadow(0 0 6px rgba(249, 115, 22, 0.60))"
+      }
+    },
+    {
+      "selector": "input, textarea",
+      "style": {
+        "caret-color": "#F97316"
+      }
+    },
+    {
+      "selector": ".friends-bar-title *",
+      "style": {
+        "color": "#F97316"
+      }
+    },
+    {
+      "selector": ".chat-header-icon-btn, .chat-options-menu button, .chat-menu-item",
+      "style": {
+        "color": "#F97316"
+      }
+    }
+  ],
+
+  
+  "effects": {
+    "topSnow": {
+      "enabled": false,
+      "mount": ".questions-list",
+      "height": 230,
+      "count": 35,
+      "stars": 0,
+      "flake": "#FB923C",
+      "flakeEdge": "rgba(194, 65, 12, 0.45)",
+      "flakeGlow": "rgba(249, 115, 22, 0.75)"
+    }
+  },
+  "light": {
+    "colors": {
+      "bubbleOwnShadow": "0 4px 12px rgba(249, 115, 22, 0.22)"
+    },
+    "effects": {
+      "topSnow": {
+        "flake": "#F97316",
+        "flakeEdge": "rgba(154, 52, 18, 0.70)",
+        "flakeGlow": "rgba(249, 115, 22, 0.45)"
+      }
+    }
+  },
+  "dark": {
+    "colors": {
+      "bubbleOwnShadow": "0 4px 14px rgba(249, 115, 22, 0.45)"
+    },
+    "effects": {
+      "topSnow": {
+        "flake": "#FDBA74",
+        "flakeEdge": "rgba(0, 0, 0, 0)",
+        "flakeGlow": "rgba(249, 115, 22, 0.85)"
+      }
+    }
+  }
+}

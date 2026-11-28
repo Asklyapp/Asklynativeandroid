@@ -28,9 +28,12 @@ final class ManifestStore {
 
     // Separate folder from AssetStore, so wiping assets doesn't wipe this.
     private final File cacheFile;
+    private final Context appCtx;
     private volatile RemoteManifest cached;
+    private volatile RemoteManifest bundledManifest;
 
     private ManifestStore(Context ctx) {
+        appCtx = ctx;
         File dir = new File(ctx.getFilesDir(), "AsklyManifest");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
@@ -39,6 +42,24 @@ final class ManifestStore {
     }
 
     RemoteManifest cached() { return cached; }
+
+    /** The manifest that ships inside the APK (assets/web/.../native-requirements.json), or null. */
+    RemoteManifest bundled() {
+        RemoteManifest b = bundledManifest;
+        if (b != null) return b;
+        try (InputStream in = appCtx.getAssets().open("web" + AppConfig.MANIFEST_PATH)) {
+            RemoteManifest m = RemoteManifest.parse(new String(readAll(in), StandardCharsets.UTF_8));
+            if (m.isValid()) { bundledManifest = m; return m; }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    /** What to run from right now: the last good server manifest, else the bundled one. */
+    RemoteManifest current() {
+        RemoteManifest c = cached;
+        return c != null ? c : bundled();
+    }
 
     /** Blocking. Call from a background thread. Throws on any failure. */
     RemoteManifest refresh() throws Exception {
@@ -56,7 +77,7 @@ final class ManifestStore {
             if (!decoded.isValid()) throw new IOException("manifest: invalid contents");
 
             RemoteManifest current = cached;
-            if (current == null || current.version != decoded.version) {
+            if (current == null || !current.toJson().equals(decoded.toJson())) {
                 writeToDisk(decoded);
                 cached = decoded;
             }

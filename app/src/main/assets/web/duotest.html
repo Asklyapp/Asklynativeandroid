@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iPhone 16 Pro — Interactive Device Frame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Base Typography & Theme Variables */
+    :root {
+      /* Default: Natural Titanium */
+      --frame-outer: linear-gradient(145deg, #c8c4bc 0%, #9b968e 25%, #b5b0a8 50%, #7d7971 80%, #aba69e 100%);
+      --frame-highlight: rgba(255, 255, 255, 0.55);
+      --frame-shadow: rgba(0, 0, 0, 0.65);
+      --button-grad: linear-gradient(180deg, #b8b3ab 0%, #86827a 50%, #a8a39b 100%);
+      --antenna-band: rgba(45, 43, 40, 0.45);
+      --studio-bg: #0f1115;
+      --studio-grid: rgba(255, 255, 255, 0.03);
+      --toolbar-bg: rgba(24, 26, 32, 0.82);
+      --toolbar-border: rgba(255, 255, 255, 0.12);
+      --toolbar-text: #f3f4f6;
+      --toolbar-muted: #9ca3af;
+      --input-bg: rgba(0, 0, 0, 0.35);
+    }
+
+    /* Titanium Finish Themes */
+    [data-finish="natural"] {
+      --frame-outer: linear-gradient(145deg, #cbc7bf 0%, #969189 28%, #bab5ad 52%, #78746c 82%, #b0aba3 100%);
+      --frame-highlight: rgba(255, 252, 245, 0.55);
+      --button-grad: linear-gradient(180deg, #bdb8b0 0%, #837e76 50%, #aba69e 100%);
+    }
+
+    [data-finish="black"] {
+      --frame-outer: linear-gradient(145deg, #4b4d52 0%, #242528 28%, #3c3e42 52%, #18191b 82%, #35373b 100%);
+      --frame-highlight: rgba(255, 255, 255, 0.22);
+      --button-grad: linear-gradient(180deg, #424449 0%, #202124 50%, #383a3e 100%);
+      --antenna-band: rgba(10, 10, 12, 0.7);
+    }
+
+    [data-finish="white"] {
+      --frame-outer: linear-gradient(145deg, #f3f2ee 0%, #c8c6c0 28%, #e6e4df 52%, #b2b0aa 82%, #dedcd7 100%);
+      --frame-highlight: rgba(255, 255, 255, 0.85);
+      --button-grad: linear-gradient(180deg, #e5e3de 0%, #b8b6b0 50%, #d8d6d1 100%);
+      --antenna-band: rgba(140, 138, 132, 0.45);
+    }
+
+    [data-finish="desert"] {
+      --frame-outer: linear-gradient(145deg, #dfcbb8 0%, #ab937e 28%, #cfb8a3 52%, #8c7561 82%, #c5ae99 100%);
+      --frame-highlight: rgba(255, 244, 232, 0.6);
+      --button-grad: linear-gradient(180deg, #d4beaa 0%, #99816c 50%, #c2ac98 100%);
+    }
+
+    /* Light Backdrop Theme */
+    [data-backdrop="light"] {
+      --studio-bg: #e8eaef;
+      --studio-grid: rgba(0, 0, 0, 0.04);
+      --toolbar-bg: rgba(255, 255, 255, 0.85);
+      --toolbar-border: rgba(0, 0, 0, 0.1);
+      --toolbar-text: #111827;
+      --toolbar-muted: #4b5563;
+      --input-bg: rgba(0, 0, 0, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--studio-bg);
+      background-image: 
+        radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.05) 0%, transparent 65%),
+        linear-gradient(to right, var(--studio-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--studio-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
+      color: var(--toolbar-text);
+      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Floating Developer Toolbar */
+    .dev-toolbar {
+      background: var(--toolbar-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--toolbar-border);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.35);
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+
+    .dev-input {
+      background: var(--input-bg);
+      border: 1px solid var(--toolbar-border);
+      color: var(--toolbar-text);
+    }
+
+    .dev-input:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+    }
+
+    /* Stage Container for Scaling & Centering */
+    .stage-wrapper {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 48px;
+      overflow: visible;
+    }
+
+    .device-scale-container {
+      transform-origin: center center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ==========================================================================
+       IPHONE 16 PRO HARDWARE CHASSIS (Portrait Default: 393x852 logical screen)
+       ========================================================================== */
+    .iphone-chassis {
+      position: relative;
+      /* Outer frame dimensions including titanium & glass bezels */
+      width: 421px;
+      height: 880px;
+      border-radius: 58px;
+      padding: 5px;
+      background: var(--frame-outer);
+      box-shadow:
+        /* Outer metallic rim specular highlight */
+        inset 0 1px 2px var(--frame-highlight),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.45),
+        /* Deep studio drop shadows */
+        0 35px 70px -15px rgba(0, 0, 0, 0.65),
+        0 12px 28px -8px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(0, 0, 0, 0.25);
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.4s ease;
+      user-select: none;
+    }
+
+    /* Subtle brushed titanium micro-grain overlay */
+    .iphone-chassis::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 58px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.03) 0px,
+        rgba(255, 255, 255, 0.03) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Antenna Bands along the Titanium Band */
+    .antenna-band {
+      position: absolute;
+      background: var(--antenna-band);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .antenna-top-left { top: 68px; left: 0; width: 5px; height: 6px; }
+    .antenna-top-right { top: 68px; right: 0; width: 5px; height: 6px; }
+    .antenna-bottom-left { bottom: 68px; left: 0; width: 5px; height: 6px; }
+    .antenna-bottom-right { bottom: 68px; right: 0; width: 5px; height: 6px; }
+    .antenna-top-edge { top: 0; right: 78px; width: 6px; height: 5px; }
+    .antenna-bottom-edge { bottom: 0; left: 78px; width: 6px; height: 5px; }
+
+    /* Physical Protruding Side Buttons (Portrait Positions) */
+    .hw-button {
+      position: absolute;
+      background: var(--button-grad);
+      box-shadow:
+        inset 0 1px 1px var(--frame-highlight),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.5),
+        0 2px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, background 0.4s ease;
+      z-index: 0;
+    }
+
+    /* Left Side Buttons */
+    .btn-action {
+      left: -3.5px;
+      top: 136px;
+      width: 4px;
+      height: 32px;
+      border-radius: 3px 0 0 3px;
+    }
+    .btn-vol-up {
+      left: -3.5px;
+      top: 192px;
+      width: 4px;
+      height: 60px;
+      border-radius: 3px 0 0 3px;
+    }
+    .btn-vol-down {
+      left: -3.5px;
+      top: 266px;
+      width: 4px;
+      height: 60px;
+      border-radius: 3px 0 0 3px;
+    }
+
+    /* Right Side Buttons (Power + Camera Control) */
+    .btn-power {
+      right: -3.5px;
+      top: 215px;
+      width: 4px;
+      height: 92px;
+      border-radius: 0 3px 3px 0;
+    }
+    .btn-camera-control {
+      right: -2px;
+      top: 495px;
+      width: 2.5px;
+      height: 64px;
+      border-radius: 0 2px 2px 0;
+      opacity: 0.85;
+    }
+
+    /* Inner Ultra-Thin Black Glass Bezel (iPhone 16 Pro signature slim border) */
+    .iphone-bezel {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #050505;
+      border-radius: 53px;
+      padding: 9px;
+      box-shadow:
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.08),
+        inset 0 0 8px rgba(0, 0, 0, 0.95);
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Earpiece Speaker Slit recessed into top bezel */
+    .earpiece-slit {
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 54px;
+      height: 3.5px;
+      background: #141416;
+      border-radius: 99px;
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.9), 0 0.5px 0 rgba(255, 255, 255, 0.12);
+      z-index: 30;
+    }
+
+    /* Active OLED Display Area */
+    .iphone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      border-radius: 45px;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    /* Subtle Glass Screen Reflection Glare */
+    .screen-glare {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.045) 0%,
+        rgba(255, 255, 255, 0.015) 38%,
+        transparent 42%
+      );
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Dynamic Island Pill */
+    .dynamic-island {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 122px;
+      height: 35px;
+      background: #000000;
+      border-radius: 999px;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 11px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.06),
+        0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.3s ease;
+      cursor: pointer;
+    }
+
+    .dynamic-island:hover {
+      width: 136px;
+    }
+
+    /* Realistic Front Camera Lens inside Dynamic Island */
+    .front-camera-lens {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2a3b68 0%, #10172b 45%, #05070d 80%, #1c243b 100%);
+      box-shadow:
+        inset 0 0 2px rgba(105, 155, 255, 0.65),
+        0 0 0 1.5px #0b0c10;
+      position: relative;
+    }
+
+    .front-camera-lens::after {
+      content: "";
+      position: absolute;
+      top: 2.5px;
+      left: 3px;
+      width: 3.5px;
+      height: 3.5px;
+      border-radius: 50%;
+      background: rgba(165, 210, 255, 0.75);
+    }
+
+    /* iOS Status Bar Overlay */
+    .ios-status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      padding: 15px 28px 0 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 30;
+      pointer-events: none;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.25s ease, color 0.25s ease;
+    }
+
+    .ios-status-bar.dark-text {
+      color: #09090b;
+      text-shadow: none;
+    }
+
+    .ios-status-bar.hidden-bar {
+      opacity: 0;
+    }
+
+    /* Embedded Web App Iframe */
+    .app-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #0b0d12;
+      position: relative;
+      z-index: 10;
+    }
+
+    /* Bottom iOS Home Indicator Bar */
+    .home-indicator-zone {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 8px;
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    .home-indicator-pill {
+      width: 138px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.2s ease, background-color 0.2s ease, width 0.2s ease;
+    }
+
+    .home-indicator-pill:hover {
+      transform: scaleY(1.25);
+      width: 148px;
+      background: #ffffff;
+    }
+
+    .home-indicator-pill:active {
+      transform: scale(0.95);
+    }
+
+    /* ==========================================================================
+       LANDSCAPE ORIENTATION OVERRIDES
+       ========================================================================== */
+    .iphone-chassis.landscape {
+      width: 880px;
+      height: 421px;
+    }
+
+    .iphone-chassis.landscape .btn-action {
+      left: 136px;
+      top: -3.5px;
+      width: 32px;
+      height: 4px;
+      border-radius: 3px 3px 0 0;
+    }
+    .iphone-chassis.landscape .btn-vol-up {
+      left: 192px;
+      top: -3.5px;
+      width: 60px;
+      height: 4px;
+      border-radius: 3px 3px 0 0;
+    }
+    .iphone-chassis.landscape .btn-vol-down {
+      left: 266px;
+      top: -3.5px;
+      width: 60px;
+      height: 4px;
+      border-radius: 3px 3px 0 0;
+    }
+    .iphone-chassis.landscape .btn-power {
+      left: 215px;
+      top: auto;
+      right: auto;
+      bottom: -3.5px;
+      width: 92px;
+      height: 4px;
+      border-radius: 0 0 3px 3px;
+    }
+    .iphone-chassis.landscape .btn-camera-control {
+      left: 495px;
+      top: auto;
+      right: auto;
+      bottom: -2px;
+      width: 64px;
+      height: 2.5px;
+      border-radius: 0 0 2px 2px;
+    }
+
+    .iphone-chassis.landscape .earpiece-slit {
+      top: 50%;
+      left: 3px;
+      transform: translateY(-50%);
+      width: 3.5px;
+      height: 54px;
+    }
+
+    .iphone-chassis.landscape .dynamic-island {
+      top: 50%;
+      left: 11px;
+      transform: translateY(-50%);
+      width: 35px;
+      height: 122px;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding-right: 0;
+      padding-top: 11px;
+    }
+
+    .iphone-chassis.landscape .ios-status-bar {
+      padding: 10px 26px 0 26px;
+      height: 36px;
+    }
+
+    .iphone-chassis.landscape .home-indicator-pill {
+      width: 210px;
+    }
+
+    /* Toast Notification */
+    .toast-banner {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      transform: translateY(120%);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    .toast-banner.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body data-finish="natural" data-backdrop="dark">
+
+  <!-- Minimal Floating Developer & Preview Control Bar -->
+  <header class="w-full max-w-6xl px-3 sm:px-6 pt-3 sm:pt-4 z-50">
+    <div class="dev-toolbar rounded-2xl p-2.5 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      
+      <!-- Left: Device Identity & Live Status Indicator -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-zinc-700 to-zinc-900 border border-white/15 flex items-center justify-center shadow-inner">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="2" width="12" height="20" rx="3"></rect>
+            <line x1="11" y1="5" x2="13" y2="5" stroke-linecap="round"></line>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs sm:text-sm font-semibold tracking-tight">iPhone 16 Pro</span>
+            <span id="statusBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+              <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="statusText">Target Ready</span>
+            </span>
+          </div>
+          <p class="text-[11px] opacity-60 hidden sm:block">393 × 852 pt · Super Retina XDR</p>
+        </div>
+      </div>
+
+      <!-- Center: Target Path Input & Quick Reload -->
+      <form id="pathForm" class="flex items-center gap-1.5 flex-1 min-w-[240px] max-w-md">
+        <div class="relative flex-1">
+          <input
+            id="urlInput"
+            type="text"
+            value="native/app/os/srcc/home.html"
+            aria-label="Iframe source path"
+            placeholder="native/app/os/srcc/home.html"
+            class="dev-input w-full text-xs font-mono rounded-xl pl-3 pr-8 py-2 transition"
+          />
+          <button
+            type="button"
+            id="resetHomeBtn"
+            title="Reset to native/app/os/srcc/home.html"
+            class="absolute right-2 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 p-1 rounded-md transition"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            </svg>
+          </button>
+        </div>
+        <button
+          type="submit"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 active:scale-95 text-white shadow-sm transition cursor-pointer"
+        >
+          Load
+        </button>
+        <button
+          type="button"
+          id="reloadBtn"
+          title="Reload iframe"
+          class="p-2 rounded-xl dev-input hover:opacity-80 active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
+            <polyline points="21 3 21 8 16 8"></polyline>
+          </svg>
+        </button>
+      </form>
+
+      <!-- Right: Titanium Finish, Scale, Orientation & Backdrop Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        
+        <!-- Titanium Finish Swatches -->
+        <div class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl dev-input" title="Titanium Finish">
+          <button type="button" data-finish-btn="natural" title="Natural Titanium" class="finish-swatch w-4 h-4 rounded-full border-2 border-blue-500 ring-1 ring-black/30 cursor-pointer transition transform hover:scale-110" style="background: linear-gradient(135deg, #d1cdc5, #8a857d);"></button>
+          <button type="button" data-finish-btn="black" title="Black Titanium" class="finish-swatch w-4 h-4 rounded-full border border-white/25 cursor-pointer transition transform hover:scale-110" style="background: linear-gradient(135deg, #4a4c50, #1c1d20);"></button>
+          <button type="button" data-finish-btn="white" title="White Titanium" class="finish-swatch w-4 h-4 rounded-full border border-black/20 cursor-pointer transition transform hover:scale-110" style="background: linear-gradient(135deg, #f5f4f0, #c4c2bc);"></button>
+          <button type="button" data-finish-btn="desert" title="Desert Titanium" class="finish-swatch w-4 h-4 rounded-full border border-white/25 cursor-pointer transition transform hover:scale-110" style="background: linear-gradient(135deg, #e0ccb9, #9c846f);"></button>
+        </div>
+
+        <!-- Scale / Zoom Selector -->
+        <select id="scaleSelect" aria-label="Device Scale" class="dev-input text-xs font-medium rounded-xl px-2.5 py-2 cursor-pointer">
+          <option value="fit" selected>Fit Screen</option>
+          <option value="1">100%</option>
+          <option value="0.85">85%</option>
+          <option value="0.75">75%</option>
+        </select>
+
+        <!-- Rotate Portrait / Landscape -->
+        <button
+          type="button"
+          id="rotateBtn"
+          title="Toggle Portrait / Landscape"
+          class="p-2 rounded-xl dev-input hover:opacity-80 active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="6" y="3" width="12" height="18" rx="2"></rect>
+            <path d="M19 8l2 2-2 2"></path>
+          </svg>
+        </button>
+
+        <!-- Toggle Status Bar Contrast / Visibility -->
+        <button
+          type="button"
+          id="statusBarToggle"
+          title="Cycle iOS Status Bar (Light Text / Dark Text / Hidden)"
+          class="p-2 rounded-xl dev-input hover:opacity-80 active:scale-95 transition cursor-pointer text-xs font-semibold"
+        >
+          9:41
+        </button>
+
+        <!-- Studio Backdrop Theme Toggle -->
+        <button
+          type="button"
+          id="backdropToggle"
+          title="Toggle Dark / Light Studio Backdrop"
+          class="p-2 rounded-xl dev-input hover:opacity-80 active:scale-95 transition cursor-pointer"
+        >
+          <svg id="themeIconSun" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Stage Holding the Realistic iPhone 16 Pro -->
+  <main class="stage-wrapper" id="stageWrapper">
+    <div class="device-scale-container" id="scaleContainer">
+      
+      <!-- iPhone 16 Pro Titanium Chassis -->
+      <div class="iphone-chassis" id="iphoneChassis">
+        
+        <!-- Physical Protruding Side Buttons -->
+        <div class="hw-button btn-action" title="Action Button"></div>
+        <div class="hw-button btn-vol-up" title="Volume Up"></div>
+        <div class="hw-button btn-vol-down" title="Volume Down"></div>
+        <div class="hw-button btn-power" title="Side / Power Button"></div>
+        <div class="hw-button btn-camera-control" title="Camera Control"></div>
+
+        <!-- Titanium Antenna Bands -->
+        <div class="antenna-band antenna-top-left"></div>
+        <div class="antenna-band antenna-top-right"></div>
+        <div class="antenna-band antenna-bottom-left"></div>
+        <div class="antenna-band antenna-bottom-right"></div>
+        <div class="antenna-band antenna-top-edge"></div>
+        <div class="antenna-band antenna-bottom-edge"></div>
+
+        <!-- Inner Black Ceramic Shield Bezel -->
+        <div class="iphone-bezel">
+          <!-- Top Micro-Speaker Earpiece -->
+          <div class="earpiece-slit"></div>
+
+          <!-- Active Super Retina XDR OLED Screen -->
+          <div class="iphone-screen">
+            
+            <!-- iOS Status Bar Overlay -->
+            <div class="ios-status-bar" id="iosStatusBar">
+              <!-- Real-time iOS Clock -->
+              <div class="text-[15px] font-semibold tracking-tight leading-none" id="iosClock">9:41</div>
+              
+              <!-- Right System Icons: 5G Signal, Wi-Fi, Battery -->
+              <div class="flex items-center gap-1.5">
+                <!-- Cellular Signal Bars -->
+                <svg class="w-[17px] h-[11px]" viewBox="0 0 17 11" fill="currentColor">
+                  <rect x="0" y="7" width="3" height="4" rx="1"></rect>
+                  <rect x="4.5" y="5" width="3" height="6" rx="1"></rect>
+                  <rect x="9" y="2.5" width="3" height="8.5" rx="1"></rect>
+                  <rect x="13.5" y="0" width="3" height="11" rx="1"></rect>
+                </svg>
+                <!-- Wi-Fi Icon -->
+                <svg class="w-[15px] h-[11px]" viewBox="0 0 16 12" fill="currentColor">
+                  <path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm-3.6-2.1a5.2 5.2 0 0 1 7.2 0l1.1-1.2a6.8 6.8 0 0 0-9.4 0l1.1 1.2zm-2.5-2.6a8.8 8.8 0 0 1 12.2 0l1.1-1.2a10.4 10.4 0 0 0-14.4 0l1.1 1.2z"></path>
+                </svg>
+                <!-- Battery Icon -->
+                <div class="flex items-center">
+                  <div class="w-[23px] h-[11.5px] rounded-[3.5px] border border-current/45 p-[1.5px] flex items-center">
+                    <div class="w-full h-full bg-current rounded-[2px]"></div>
+                  </div>
+                  <div class="w-[1.5px] h-[4px] bg-current/50 rounded-r-full ml-[1px]"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dynamic Island Pill with Front Camera Lens -->
+            <div class="dynamic-island" id="dynamicIsland" title="Dynamic Island (Click to reload app)">
+              <div class="front-camera-lens"></div>
+            </div>
+
+            <!-- Interactive Target Application Iframe -->
+            <!-- Directly loads native/app/os/srcc/home.html -->
+            <iframe
+              id="appIframe"
+              class="app-iframe"
+              src="native/app/os/srcc/home.html"
+              title="iPhone App Viewport"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; geolocation; microphone; camera"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+            ></iframe>
+
+            <!-- Bottom iOS Home Indicator Bar -->
+            <div class="home-indicator-zone">
+              <div
+                id="homeIndicator"
+                class="home-indicator-pill"
+                title="Home Indicator — Click to return to native/app/os/srcc/home.html"
+              ></div>
+            </div>
+
+            <!-- Subtle Glass Specular Reflection -->
+            <div class="screen-glare"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Subtle Floating Feedback Toast -->
+  <div id="toastBanner" class="toast-banner dev-toolbar px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+    <span id="toastMessage">Reloaded home screen</span>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_HOME_PATH = 'native/app/os/srcc/home.html';
+
+      // DOM Elements
+      const body = document.body;
+      const chassis = document.getElementById('iphoneChassis');
+      const scaleContainer = document.getElementById('scaleContainer');
+      const stageWrapper = document.getElementById('stageWrapper');
+      const iframe = document.getElementById('appIframe');
+      const urlInput = document.getElementById('urlInput');
+      const pathForm = document.getElementById('pathForm');
+      const reloadBtn = document.getElementById('reloadBtn');
+      const resetHomeBtn = document.getElementById('resetHomeBtn');
+      const homeIndicator = document.getElementById('homeIndicator');
+      const dynamicIsland = document.getElementById('dynamicIsland');
+      const scaleSelect = document.getElementById('scaleSelect');
+      const rotateBtn = document.getElementById('rotateBtn');
+      const statusBarToggle = document.getElementById('statusBarToggle');
+      const iosStatusBar = document.getElementById('iosStatusBar');
+      const iosClock = document.getElementById('iosClock');
+      const backdropToggle = document.getElementById('backdropToggle');
+      const themeIconSun = document.getElementById('themeIconSun');
+      const themeIconMoon = document.getElementById('themeIconMoon');
+      const finishButtons = document.querySelectorAll('[data-finish-btn]');
+      const statusText = document.getElementById('statusText');
+      const statusDot = document.getElementById('statusDot');
+      const statusBadge = document.getElementById('statusBadge');
+      const toastBanner = document.getElementById('toastBanner');
+      const toastMessage = document.getElementById('toastMessage');
+
+      let toastTimer = null;
+      let statusBarMode = 0; // 0 = white text, 1 = dark text, 2 = hidden
+
+      /**
+       * Show a sleek non-intrusive toast message
+       */
+      function showToast(msg) {
+        toastMessage.textContent = msg;
+        toastBanner.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastBanner.classList.remove('show');
+        }, 2200);
+      }
+
+      /**
+       * Update iOS Status Bar Clock in real time
+       */
+      function updateClock() {
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        hours = hours % 12;
+        hours = hours ? hours : 12;
+        iosClock.textContent = `${hours}:${minutes}`;
+      }
+      updateClock();
+      setInterval(updateClock, 10000);
+
+      /**
+       * Load or reload a target URL/path inside the iPhone iframe
+       */
+      function loadAppPath(targetPath, announce = true) {
+        const cleanPath = (targetPath || DEFAULT_HOME_PATH).trim();
+        urlInput.value = cleanPath;
+
+        statusText.textContent = 'Loading...';
+        statusDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+
+        // Force reload even if path is identical
+        if (iframe.getAttribute('src') === cleanPath) {
+          try {
+            iframe.contentWindow.location.reload();
+          } catch (e) {
+            iframe.src = cleanPath;
+          }
+        } else {
+          iframe.src = cleanPath;
+        }
+
+        if (announce) {
+          showToast(`Loaded: ${cleanPath}`);
+        }
+      }
+
+      // Track iframe load state & inspect whether local file resolved
+      iframe.addEventListener('load', () => {
+        statusText.textContent = 'Active';
+        statusDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        statusBadge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/25';
+      });
+
+      iframe.addEventListener('error', () => {
+        statusText.textContent = 'Path Error';
+        statusDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+        statusBadge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/15 text-rose-400 border border-rose-500/25';
+      });
+
+      // Form Submit -> Load Custom Path
+      pathForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadAppPath(urlInput.value, true);
+      });
+
+      // Reload Button
+      reloadBtn.addEventListener('click', () => {
+        loadAppPath(urlInput.value, true);
+      });
+
+      // Reset to Default Home Path
+      resetHomeBtn.addEventListener('click', () => {
+        loadAppPath(DEFAULT_HOME_PATH, true);
+      });
+
+      // Bottom iOS Home Indicator Click -> Return to Home Screen
+      homeIndicator.addEventListener('click', () => {
+        loadAppPath(DEFAULT_HOME_PATH, true);
+      });
+
+      // Dynamic Island Click -> Quick Reload
+      dynamicIsland.addEventListener('click', () => {
+        loadAppPath(urlInput.value, true);
+      });
+
+      /**
+       * Switch Titanium Metallic Frame Finish
+       */
+      finishButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const finish = btn.getAttribute('data-finish-btn');
+          body.setAttribute('data-finish', finish);
+
+          finishButtons.forEach((b) => {
+            b.classList.remove('border-2', 'border-blue-500');
+            b.classList.add('border', 'border-white/25');
+          });
+          btn.classList.remove('border', 'border-white/25');
+          btn.classList.add('border-2', 'border-blue-500');
+
+          const labelMap = {
+            natural: 'Natural Titanium',
+            black: 'Black Titanium',
+            white: 'White Titanium',
+            desert: 'Desert Titanium'
+          };
+          showToast(`Finish: ${labelMap[finish]}`);
+        });
+      });
+
+      /**
+       * Calculate Responsive Fit-to-Screen Scale
+       */
+      function applyScale() {
+        const mode = scaleSelect.value;
+        const isLandscape = chassis.classList.contains('landscape');
+        const deviceW = isLandscape ? 880 : 421;
+        const deviceH = isLandscape ? 421 : 880;
+
+        if (mode !== 'fit') {
+          const numericScale = parseFloat(mode);
+          scaleContainer.style.transform = `scale(${numericScale})`;
+          // Adjust container layout box so page scroll behaves cleanly
+          scaleContainer.style.width = `${deviceW * numericScale}px`;
+          scaleContainer.style.height = `${deviceH * numericScale}px`;
+          return;
+        }
+
+        // Fit available viewport space comfortably
+        const availW = Math.max(280, window.innerWidth - 36);
+        const topHeaderHeight = document.querySelector('header').offsetHeight || 72;
+        const availH = Math.max(320, window.innerHeight - topHeaderHeight - 48);
+
+        const fitScale = Math.min(1, availW / deviceW, availH / deviceH);
+        scaleContainer.style.transform = `scale(${fitScale.toFixed(4)})`;
+        scaleContainer.style.width = `${Math.round(deviceW * fitScale)}px`;
+        scaleContainer.style.height = `${Math.round(deviceH * fitScale)}px`;
+      }
+
+      scaleSelect.addEventListener('change', applyScale);
+      window.addEventListener('resize', applyScale);
+
+      /**
+       * Toggle Portrait / Landscape Orientation
+       */
+      rotateBtn.addEventListener('click', () => {
+        const isLandscape = chassis.classList.toggle('landscape');
+        applyScale();
+        showToast(isLandscape ? 'Landscape Orientation' : 'Portrait Orientation');
+      });
+
+      /**
+       * Cycle iOS Status Bar Mode (White Text -> Dark Text -> Hidden)
+       */
+      statusBarToggle.addEventListener('click', () => {
+        statusBarMode = (statusBarMode + 1) % 3;
+        iosStatusBar.classList.remove('dark-text', 'hidden-bar');
+
+        if (statusBarMode === 0) {
+          showToast('Status Bar: Light Text');
+        } else if (statusBarMode === 1) {
+          iosStatusBar.classList.add('dark-text');
+          showToast('Status Bar: Dark Text');
+        } else {
+          iosStatusBar.classList.add('hidden-bar');
+          showToast('Status Bar: Hidden');
+        }
+      });
+
+      /**
+       * Toggle Dark / Light Studio Backdrop
+       */
+      backdropToggle.addEventListener('click', () => {
+        const current = body.getAttribute('data-backdrop');
+        const next = current === 'dark' ? 'light' : 'dark';
+        body.setAttribute('data-backdrop', next);
+
+        if (next === 'light') {
+          themeIconSun.classList.add('hidden');
+          themeIconMoon.classList.remove('hidden');
+          showToast('Studio Backdrop: Light');
+        } else {
+          themeIconMoon.classList.add('hidden');
+          themeIconSun.classList.remove('hidden');
+          showToast('Studio Backdrop: Dark');
+        }
+      });
+
+      // Initial layout scale on load
+      window.addEventListener('load', applyScale);
+      applyScale();
+    })();
+  </script>
+</body>
+</html>

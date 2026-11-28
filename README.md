@@ -72,3 +72,18 @@ colours you set.
 `app/google-services.json` links the app to your Firebase project. The app gets a device token,
 the web app reads it from `/__native/push-token` and saves it as `fcm:<token>`, and the notify
 worker sends to it through FCM. Notifications are hidden while the app is open.
+
+
+## Bundled base version + background updates
+The whole web app ships inside the APK (`app/src/main/assets/web/`, same paths as on the server).
+- **Launch:** the app opens at once from the bundled files (plus any updates downloaded earlier). No loading
+  screen, works offline.
+- **Background:** it fetches `native-requirements.json` from the server, then checks every file in it. A file is
+  only replaced when the server's copy differs (ETag / Last-Modified, then a content hash). Updated files are
+  used the next time the app opens.
+- **New APK:** the first launch after installing a new APK drops older downloaded updates, so the files shipped
+  in that APK open first; the background check then layers the server's changes back on top.
+- **`updateNativeApp()`:** drops all downloaded updates, re-checks everything and reloads.
+- To refresh the base version, replace the files in `assets/web/` (keep the paths identical to the server's).
+- The server must serve the same `kbengine.js` you bundle, otherwise the background check replaces it with the
+  server's copy.

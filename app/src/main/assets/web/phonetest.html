@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iPhone 16 Pro — Device Frame</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --frame-outer: linear-gradient(145deg, #d2cec6 0%, #9c978f 28%, #beb9b1 52%, #7d7971 82%, #b5b0a8 100%);
+      --frame-highlight: rgba(255, 253, 248, 0.65);
+      --button-grad: linear-gradient(180deg, #c4bfb7 0%, #87827a 50%, #b0aba3 100%);
+      --antenna-band: rgba(55, 52, 48, 0.38);
+      --studio-bg: radial-gradient(circle at 50% 38%, #ffffff 0%, #f3f4f6 52%, #e5e7eb 100%);
+      --safe-area-bg: #ffffff;
+      --safe-area-height: 48px;
+    }
+
+    [data-finish="natural"] {
+      --frame-outer: linear-gradient(145deg, #d2cec6 0%, #9c978f 28%, #beb9b1 52%, #7d7971 82%, #b5b0a8 100%);
+      --frame-highlight: rgba(255, 253, 248, 0.65);
+      --button-grad: linear-gradient(180deg, #c4bfb7 0%, #87827a 50%, #b0aba3 100%);
+    }
+
+    [data-finish="black"] {
+      --frame-outer: linear-gradient(145deg, #4b4d52 0%, #242528 28%, #3c3e42 52%, #18191b 82%, #35373b 100%);
+      --frame-highlight: rgba(255, 255, 255, 0.25);
+      --button-grad: linear-gradient(180deg, #424449 0%, #202124 50%, #383a3e 100%);
+      --antenna-band: rgba(10, 10, 12, 0.65);
+    }
+
+    [data-finish="white"] {
+      --frame-outer: linear-gradient(145deg, #f5f4f0 0%, #cac8c2 28%, #e8e6e1 52%, #b5b3ad 82%, #e0ded9 100%);
+      --frame-highlight: rgba(255, 255, 255, 0.9);
+      --button-grad: linear-gradient(180deg, #e8e6e1 0%, #bab8b2 50%, #dad8d3 100%);
+      --antenna-band: rgba(140, 138, 132, 0.42);
+    }
+
+    [data-finish="desert"] {
+      --frame-outer: linear-gradient(145deg, #e2cebb 0%, #ad9580 28%, #d2bba6 52%, #8e7763 82%, #c7b09b 100%);
+      --frame-highlight: rgba(255, 246, 236, 0.65);
+      --button-grad: linear-gradient(180deg, #d6c0ac 0%, #9b836e 50%, #c4ae9a 100%);
+    }
+
+    [data-bg="studio"] { --studio-bg: radial-gradient(circle at 50% 38%, #ffffff 0%, #f3f4f6 52%, #e5e7eb 100%); }
+    [data-bg="white"]  { --studio-bg: #ffffff; }
+    [data-bg="gray"]   { --studio-bg: #e9ecef; }
+    [data-bg="dark"]   { --studio-bg: radial-gradient(circle at 50% 38%, #1f232b 0%, #111318 65%, #090a0d 100%); }
+
+    [data-safe="light"]  { --safe-area-bg: #ffffff; --safe-area-height: 48px; }
+    [data-safe="dark"]   { --safe-area-bg: #09090b; --safe-area-height: 48px; }
+    [data-safe="custom"] { --safe-area-height: 48px; }
+    [data-safe="off"]    { --safe-area-bg: transparent; --safe-area-height: 0px; }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--studio-bg);
+      transition: background 0.35s ease;
+    }
+
+    .stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scale-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    .iphone-chassis {
+      position: relative;
+      width: 430px;
+      height: 902px;
+      border-radius: 69px;
+      padding: 4px;
+      background: var(--frame-outer);
+      box-shadow:
+        inset 0 1px 2px var(--frame-highlight),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.35),
+        0 30px 65px -12px rgba(15, 23, 42, 0.24),
+        0 14px 28px -8px rgba(15, 23, 42, 0.14),
+        0 0 0 1px rgba(0, 0, 0, 0.12);
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+      user-select: none;
+    }
+
+    .iphone-chassis::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 69px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.035) 0px,
+        rgba(255, 255, 255, 0.035) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .antenna-band {
+      position: absolute;
+      background: var(--antenna-band);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .antenna-tl { top: 76px; left: 0; width: 4px; height: 6px; }
+    .antenna-tr { top: 76px; right: 0; width: 4px; height: 6px; }
+    .antenna-bl { bottom: 76px; left: 0; width: 4px; height: 6px; }
+    .antenna-br { bottom: 76px; right: 0; width: 4px; height: 6px; }
+    .antenna-top { top: 0; right: 82px; width: 6px; height: 4px; }
+    .antenna-bottom { bottom: 0; left: 82px; width: 6px; height: 4px; }
+
+    .hw-button {
+      position: absolute;
+      background: var(--button-grad);
+      box-shadow:
+        inset 0 1px 1px var(--frame-highlight),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.35),
+        0 2px 4px rgba(0, 0, 0, 0.22);
+      z-index: 0;
+    }
+
+    .btn-action { left: -3.5px; top: 146px; width: 4px; height: 32px; border-radius: 3px 0 0 3px; }
+    .btn-vol-up { left: -3.5px; top: 204px; width: 4px; height: 62px; border-radius: 3px 0 0 3px; }
+    .btn-vol-down { left: -3.5px; top: 280px; width: 4px; height: 62px; border-radius: 3px 0 0 3px; }
+    .btn-power { right: -3.5px; top: 226px; width: 4px; height: 94px; border-radius: 0 3px 3px 0; }
+    .btn-camera-control { right: -2px; top: 510px; width: 2.5px; height: 66px; border-radius: 0 2px 2px 0; opacity: 0.85; }
+
+    .iphone-bezel {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #070708;
+      border-radius: 65px;
+      padding: 10px;
+      box-shadow:
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.08),
+        inset 0 0 6px rgba(0, 0, 0, 0.9);
+      z-index: 3;
+    }
+
+    .earpiece-slit {
+      position: absolute;
+      top: 3.5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56px;
+      height: 3.5px;
+      background: #161618;
+      border-radius: 99px;
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.9), 0 0.5px 0 rgba(255, 255, 255, 0.14);
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .iphone-screen {
+      position: relative;
+      width: 402px;
+      height: 874px;
+      background: var(--safe-area-bg);
+      border-radius: 55px;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-safe-area {
+      width: 100%;
+      height: var(--safe-area-height);
+      background: var(--safe-area-bg);
+      flex-shrink: 0;
+      transition: height 0.2s ease, background 0.2s ease;
+    }
+
+    .app-iframe {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      border: none;
+      display: block;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      position: relative;
+      z-index: 10;
+    }
+
+    .dynamic-island {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 34px;
+      background: #000000;
+      border-radius: 999px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 11px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .dynamic-island.hidden-pill { opacity: 0; }
+
+    .front-camera-lens {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2c3f70 0%, #10182e 50%, #05070d 85%);
+      box-shadow: inset 0 0 2px rgba(115, 165, 255, 0.65), 0 0 0 1.5px #0b0c10;
+      position: relative;
+    }
+
+    .front-camera-lens::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2.5px;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(175, 215, 255, 0.75);
+    }
+
+    .screen-glare {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.05) 0%,
+        rgba(255, 255, 255, 0.015) 36%,
+        transparent 40%
+      );
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .iphone-chassis.landscape { width: 902px; height: 430px; }
+    .iphone-chassis.landscape .iphone-screen { width: 874px; height: 402px; }
+    .iphone-chassis.landscape .top-safe-area { height: calc(var(--safe-area-height) * 0.33); }
+    .iphone-chassis.landscape .btn-action { left: 146px; top: -3.5px; width: 32px; height: 4px; border-radius: 3px 3px 0 0; }
+    .iphone-chassis.landscape .btn-vol-up { left: 204px; top: -3.5px; width: 62px; height: 4px; border-radius: 3px 3px 0 0; }
+    .iphone-chassis.landscape .btn-vol-down { left: 280px; top: -3.5px; width: 62px; height: 4px; border-radius: 3px 3px 0 0; }
+    .iphone-chassis.landscape .btn-power { left: 226px; top: auto; right: auto; bottom: -3.5px; width: 94px; height: 4px; border-radius: 0 0 3px 3px; }
+    .iphone-chassis.landscape .btn-camera-control { left: 510px; top: auto; right: auto; bottom: -2px; width: 66px; height: 2.5px; border-radius: 0 0 2px 2px; }
+    .iphone-chassis.landscape .earpiece-slit { top: 50%; left: 3.5px; transform: translateY(-50%); width: 3.5px; height: 56px; }
+    .iphone-chassis.landscape .dynamic-island {
+      top: 50%;
+      left: 11px;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 120px;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding-right: 0;
+      padding-top: 11px;
+    }
+
+    .secret-hotspot {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 64px;
+      height: 64px;
+      z-index: 90;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      outline: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .secret-hotspot::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.35);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .secret-hotspot:hover::after {
+      opacity: 1;
+      transform: scale(1.25);
+    }
+
+    .dev-popover {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 320px;
+      max-width: calc(100vw - 32px);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.22);
+      border-radius: 20px;
+      padding: 16px;
+      z-index: 100;
+      color: #0f172a;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px) scale(0.97);
+      transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s;
+    }
+
+    .dev-popover.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+
+    input[type="color"].safe-color-swatch {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 34px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      cursor: pointer;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    input[type="color"].safe-color-swatch::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    input[type="color"].safe-color-swatch::-webkit-color-swatch {
+      border: none;
+      border-radius: 9px;
+    }
+  </style>
+</head>
+<body data-finish="natural" data-bg="studio" data-safe="light">
+
+  <main class="stage" id="stage">
+    <div class="scale-wrapper" id="scaleWrapper">
+      <div class="iphone-chassis" id="iphoneChassis">
+        <div class="hw-button btn-action"></div>
+        <div class="hw-button btn-vol-up"></div>
+        <div class="hw-button btn-vol-down"></div>
+        <div class="hw-button btn-power"></div>
+        <div class="hw-button btn-camera-control"></div>
+
+        <div class="antenna-band antenna-tl"></div>
+        <div class="antenna-band antenna-tr"></div>
+        <div class="antenna-band antenna-bl"></div>
+        <div class="antenna-band antenna-br"></div>
+        <div class="antenna-band antenna-top"></div>
+        <div class="antenna-band antenna-bottom"></div>
+
+        <div class="iphone-bezel">
+          <div class="earpiece-slit"></div>
+
+          <div class="iphone-screen">
+            <div class="dynamic-island" id="dynamicIsland">
+              <div class="front-camera-lens"></div>
+            </div>
+
+            <div class="top-safe-area" id="topSafeArea"></div>
+
+            <iframe
+              id="appIframe"
+              class="app-iframe"
+              src="native/app/os/srcc/home.html"
+              title="iPhone 16 Pro Viewport"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; geolocation; microphone; camera"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+            ></iframe>
+
+            <div class="screen-glare"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <button type="button" id="secretHotspot" class="secret-hotspot" aria-label="Open device controls"></button>
+
+  <aside id="devPopover" class="dev-popover" aria-hidden="true">
+    <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80">
+      <div>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">iPhone 16 Pro Controls</h2>
+        <p class="text-[11px] text-slate-500">Double-click background or press <kbd class="px-1 py-0.5 bg-slate-100 border border-slate-300 rounded text-[10px]">H</kbd></p>
+      </div>
+      <button type="button" id="closeDrawerBtn" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer" aria-label="Close controls">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <form id="pathForm" class="mb-3.5">
+      <label for="urlInput" class="block text-[11px] font-semibold text-slate-600 mb-1">Iframe Source Path</label>
+      <div class="flex gap-1.5">
+        <input id="urlInput" type="text" value="native/app/os/srcc/home.html" class="flex-1 text-xs font-mono bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-900 focus:outline-none focus:border-blue-500" />
+        <button type="submit" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer">Go</button>
+        <button type="button" id="reloadBtn" title="Reload iframe" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
+            <polyline points="21 3 21 8 16 8"></polyline>
+          </svg>
+        </button>
+      </div>
+    </form>
+
+    <div class="mb-3.5">
+      <span class="block text-[11px] font-semibold text-slate-600 mb-1.5">Titanium Finish</span>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" data-finish-btn="natural" class="finish-btn flex flex-col items-center gap-1 p-1.5 rounded-xl border-2 border-blue-500 bg-slate-50 text-[10px] font-medium text-slate-700 cursor-pointer">
+          <span class="w-4 h-4 rounded-full border border-black/15" style="background: linear-gradient(135deg, #d2cec6, #87827a);"></span>
+          Natural
+        </button>
+        <button type="button" data-finish-btn="black" class="finish-btn flex flex-col items-center gap-1 p-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-700 cursor-pointer">
+          <span class="w-4 h-4 rounded-full border border-black/20" style="background: linear-gradient(135deg, #4b4d52, #18191b);"></span>
+          Black
+        </button>
+        <button type="button" data-finish-btn="white" class="finish-btn flex flex-col items-center gap-1 p-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-700 cursor-pointer">
+          <span class="w-4 h-4 rounded-full border border-black/15" style="background: linear-gradient(135deg, #f5f4f0, #cac8c2);"></span>
+          White
+        </button>
+        <button type="button" data-finish-btn="desert" class="finish-btn flex flex-col items-center gap-1 p-1.5 rounded-xl border border-slate-200 bg-slate-50 text-[10px] font-medium text-slate-700 cursor-pointer">
+          <span class="w-4 h-4 rounded-full border border-black/15" style="background: linear-gradient(135deg, #e2cebb, #8e7763);"></span>
+          Desert
+        </button>
+      </div>
+    </div>
+
+    <div class="mb-3.5">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[11px] font-semibold text-slate-600">Top Safe Area Color</span>
+        <div class="flex items-center gap-1.5">
+          <input
+            type="color"
+            id="safeColorPicker"
+            value="#ffffff"
+            title="Pick any safe area color"
+            class="safe-color-swatch"
+          />
+          <input
+            type="text"
+            id="safeColorText"
+            value="#ffffff"
+            aria-label="Custom safe area hex or CSS color"
+            class="w-[88px] text-[11px] font-mono bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:border-blue-500"
+          />
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" data-safe-btn="light" class="safe-btn py-1.5 px-2 rounded-xl border-2 border-blue-500 bg-white text-[11px] font-medium text-slate-700 cursor-pointer">Light</button>
+        <button type="button" data-safe-btn="dark" class="safe-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-zinc-950 text-[11px] font-medium text-white cursor-pointer">Dark</button>
+        <button type="button" data-safe-btn="off" class="safe-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer">Off</button>
+      </div>
+    </div>
+
+    <div class="mb-3.5">
+      <span class="block text-[11px] font-semibold text-slate-600 mb-1.5">Studio Backdrop</span>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" data-bg-btn="studio" class="bg-btn py-1.5 px-2 rounded-xl border-2 border-blue-500 bg-slate-50 text-[11px] font-medium text-slate-700 cursor-pointer">Studio</button>
+        <button type="button" data-bg-btn="white" class="bg-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-[11px] font-medium text-slate-700 cursor-pointer">White</button>
+        <button type="button" data-bg-btn="gray" class="bg-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-slate-200 text-[11px] font-medium text-slate-700 cursor-pointer">Gray</button>
+        <button type="button" data-bg-btn="dark" class="bg-btn py-1.5 px-2 rounded-xl border border-slate-200 bg-slate-900 text-[11px] font-medium text-white cursor-pointer">Dark</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="rotateBtn" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition cursor-pointer">Rotate Device</button>
+      <button type="button" id="islandToggleBtn" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-800 transition cursor-pointer">Hide Island</button>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      const DEFAULT_PATH = 'native/app/os/srcc/home.html';
+      const CAMERA_DISTANCE_SCALE = 0.88;
+
+      const body = document.body;
+      const stage = document.getElementById('stage');
+      const scaleWrapper = document.getElementById('scaleWrapper');
+      const chassis = document.getElementById('iphoneChassis');
+      const iframe = document.getElementById('appIframe');
+      const dynamicIsland = document.getElementById('dynamicIsland');
+
+      const secretHotspot = document.getElementById('secretHotspot');
+      const devPopover = document.getElementById('devPopover');
+      const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+      const pathForm = document.getElementById('pathForm');
+      const urlInput = document.getElementById('urlInput');
+      const reloadBtn = document.getElementById('reloadBtn');
+      const rotateBtn = document.getElementById('rotateBtn');
+      const islandToggleBtn = document.getElementById('islandToggleBtn');
+      const finishBtns = document.querySelectorAll('[data-finish-btn]');
+      const safeBtns = document.querySelectorAll('[data-safe-btn]');
+      const safeColorPicker = document.getElementById('safeColorPicker');
+      const safeColorText = document.getElementById('safeColorText');
+      const bgBtns = document.querySelectorAll('[data-bg-btn]');
+
+      function fitDeviceToViewport() {
+        const isLandscape = chassis.classList.contains('landscape');
+        const chassisWidth = isLandscape ? 902 : 430;
+        const chassisHeight = isLandscape ? 430 : 902;
+
+        const availW = Math.max(200, window.innerWidth - 32);
+        const availH = Math.max(200, window.innerHeight - 32);
+
+        const baseScale = Math.min(1, availW / chassisWidth, availH / chassisHeight);
+        const scale = baseScale * CAMERA_DISTANCE_SCALE;
+        scaleWrapper.style.transform = `scale(${scale.toFixed(4)})`;
+      }
+
+      if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(() => fitDeviceToViewport());
+        ro.observe(stage);
+      }
+      window.addEventListener('resize', fitDeviceToViewport);
+      window.addEventListener('load', fitDeviceToViewport);
+      fitDeviceToViewport();
+
+      function setDrawerOpen(open) {
+        devPopover.classList.toggle('open', open);
+        devPopover.setAttribute('aria-hidden', String(!open));
+      }
+
+      function toggleDrawer() {
+        setDrawerOpen(!devPopover.classList.contains('open'));
+      }
+
+      secretHotspot.addEventListener('click', toggleDrawer);
+      closeDrawerBtn.addEventListener('click', () => setDrawerOpen(false));
+
+      stage.addEventListener('dblclick', (e) => {
+        if (!chassis.contains(e.target)) {
+          toggleDrawer();
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        const isTyping = activeTag === 'input' || activeTag === 'textarea';
+
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          toggleDrawer();
+          return;
+        }
+        if (e.key === 'Escape') {
+          toggleDrawer();
+          return;
+        }
+        if (!isTyping && e.key.toLowerCase() === 'h') {
+          e.preventDefault();
+          toggleDrawer();
+        }
+      });
+
+      function loadSource(src) {
+        const cleanSrc = (src || DEFAULT_PATH).trim();
+        urlInput.value = cleanSrc;
+        if (iframe.getAttribute('src') === cleanSrc) {
+          try {
+            iframe.contentWindow.location.reload();
+          } catch (err) {
+            iframe.src = cleanSrc;
+          }
+        } else {
+          iframe.src = cleanSrc;
+        }
+      }
+
+      pathForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadSource(urlInput.value);
+      });
+
+      reloadBtn.addEventListener('click', () => loadSource(urlInput.value));
+
+      function clearSafePresetHighlights() {
+        safeBtns.forEach((b) => {
+          b.classList.remove('border-2', 'border-blue-500');
+          b.classList.add('border', 'border-slate-200');
+        });
+      }
+
+      function applyCustomSafeColor(colorValue) {
+        const trimmed = (colorValue || '').trim();
+        if (!trimmed) return;
+        if (CSS.supports('background-color', trimmed)) {
+          body.setAttribute('data-safe', 'custom');
+          body.style.setProperty('--safe-area-bg', trimmed);
+          safeColorText.value = trimmed;
+          if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+            safeColorPicker.value = trimmed;
+          }
+          clearSafePresetHighlights();
+        }
+      }
+
+      safeColorPicker.addEventListener('input', (e) => {
+        applyCustomSafeColor(e.target.value);
+      });
+
+      safeColorText.addEventListener('input', (e) => {
+        applyCustomSafeColor(e.target.value);
+      });
+
+      safeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.getAttribute('data-safe-btn');
+          body.style.removeProperty('--safe-area-bg');
+          body.setAttribute('data-safe', preset);
+          clearSafePresetHighlights();
+          btn.classList.remove('border', 'border-slate-200');
+          btn.classList.add('border-2', 'border-blue-500');
+
+          if (preset === 'light') {
+            safeColorPicker.value = '#ffffff';
+            safeColorText.value = '#ffffff';
+          } else if (preset === 'dark') {
+            safeColorPicker.value = '#09090b';
+            safeColorText.value = '#09090b';
+          } else if (preset === 'off') {
+            safeColorText.value = 'transparent';
+          }
+        });
+      });
+
+      function bindButtonGroup(buttons, attrName, datasetKey) {
+        buttons.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            body.setAttribute(attrName, btn.getAttribute(datasetKey));
+            buttons.forEach((b) => {
+              b.classList.remove('border-2', 'border-blue-500');
+              b.classList.add('border', 'border-slate-200');
+            });
+            btn.classList.remove('border', 'border-slate-200');
+            btn.classList.add('border-2', 'border-blue-500');
+          });
+        });
+      }
+
+      bindButtonGroup(finishBtns, 'data-finish', 'data-finish-btn');
+      bindButtonGroup(bgBtns, 'data-bg', 'data-bg-btn');
+
+      rotateBtn.addEventListener('click', () => {
+        chassis.classList.toggle('landscape');
+        fitDeviceToViewport();
+      });
+
+      islandToggleBtn.addEventListener('click', () => {
+        const isHidden = dynamicIsland.classList.toggle('hidden-pill');
+        islandToggleBtn.textContent = isHidden ? 'Show Island' : 'Hide Island';
+      });
+    })();
+  </script>
+</body>
+</html>

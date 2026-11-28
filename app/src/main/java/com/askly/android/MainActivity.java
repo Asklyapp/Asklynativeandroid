@@ -79,6 +79,8 @@ public class MainActivity extends Activity implements AppController.Listener {
     private View navSpacer;
     private GeckoView geckoView;
     private GeckoSession session;
+    private volatile WebExtension.Port kbPort;   // app -> page channel (keyboard height)
+    private int lastKbDp = -1;
 
     private LinearLayout overlay;
     private TextView titleView;
@@ -578,7 +580,34 @@ public class MainActivity extends Activity implements AppController.Listener {
             handleBridgeMessage(message);
             return null;
         }
+
+        // The extension's background script opens one port; keyboard height goes out through it.
+        public void onConnect(WebExtension.Port port) {
+            kbPort = port;
+            port.setDelegate(new WebExtension.PortDelegate() {
+                public void onPortMessage(Object message, WebExtension.Port p) { }
+                public void onDisconnect(WebExtension.Port p) { if (kbPort == p) kbPort = null; }
+            });
+            lastKbDp = -1;   // resend the current height on the next inset pass
+            if (root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
+        }
     };
+
+    /** Tells the web app how much of its area the keyboard covers (CSS px == dp). */
+    private void sendKeyboardHeight(int dp) {
+        if (dp == lastKbDp) return;
+        WebExtension.Port port = kbPort;
+        if (port == null) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("type", "keyboard");
+            o.put("height", dp);
+            port.postMessage(o);
+            lastKbDp = dp;
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't send keyboard height: " + e);
+        }
+    }
 
     private void installBridgeExtension() {
         sRuntime.getWebExtensionController()
@@ -793,7 +822,7 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     @SuppressWarnings("deprecation")
     private void applyInsets(WindowInsets insets) {
-        int left, top, right, bottom;
+        int left, top, right, navBottom, imeBottom;
         if (Build.VERSION.SDK_INT >= 30) {
             android.graphics.Insets bars = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -801,18 +830,25 @@ public class MainActivity extends Activity implements AppController.Listener {
             left = bars.left;
             top = bars.top;
             right = bars.right;
-            bottom = Math.max(bars.bottom, ime.bottom);
+            navBottom = bars.bottom;
+            imeBottom = ime.bottom;
         } else {
             left = insets.getSystemWindowInsetLeft();
             top = insets.getSystemWindowInsetTop();
             right = insets.getSystemWindowInsetRight();
-            bottom = insets.getSystemWindowInsetBottom(); // includes the keyboard
+            navBottom = insets.getStableInsetBottom();                    // navigation bar only
+            imeBottom = insets.getSystemWindowInsetBottom();              // navigation bar + keyboard
         }
+        // The web view keeps its full height: the keyboard opens OVER it, and the web app is told
+        // how much it covers so it can lift the input itself.
+        int covered = Math.max(0, imeBottom - navBottom);
         statusSpacer.getLayoutParams().height = top;
-        navSpacer.getLayoutParams().height = bottom;
+        navSpacer.getLayoutParams().height = navBottom;
         statusSpacer.requestLayout();
         navSpacer.requestLayout();
         content.setPadding(left, 0, right, 0);
+        float density = getResources().getDisplayMetrics().density;
+        sendKeyboardHeight(Math.round(covered / density));
     }
 
     // ------------------------------------------------------------------

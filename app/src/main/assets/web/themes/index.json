@@ -1,0 +1,4 @@
+{
+  "_readme": "Registry of theme files. To add a theme (Halloween, Easter...), drop a new file in /themes and list its file name here. The service worker caches this folder automatically.",
+  "themes": ["Halloween.json", "Christmas.json"]
+}
