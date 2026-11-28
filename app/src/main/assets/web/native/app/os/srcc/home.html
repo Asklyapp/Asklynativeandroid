@@ -160,6 +160,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#000000">
     <script>
+    // Android app only: tag <html> so Android-only CSS can key off it (iOS/web never get this class).
+    (function () {
+      var d = document.documentElement;
+      function tag() { if (window.AsklyNativeKB || typeof window.setSystemBars === 'function') d.classList.add('android-app'); }
+      tag();
+      window.addEventListener('askly-native-kb', tag);
+      document.addEventListener('DOMContentLoaded', tag);
+    })();
+    </script>
+    <script>
     // Early theme: runs before first paint so there is no dark/light flash.
     (function () {
       var t = 'auto';
@@ -186,10 +196,21 @@
 // Chat is not special: the bar follows the watcher point there too (so a modal dimming the chat dims the
 // bar). The only override is the profile pages.
 // Per-element override: data-status-color="#ff0066" on any element forces its colour.
-(function () { try {
+(function boot() { try {
   var ua = navigator.userAgent || '';
   var isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (!isIOS && !/[?&]statusbar=1/.test(location.search)) return;
+  var isAndroidApp = !!(window.AsklyNativeKB || typeof window.setSystemBars === 'function');
+  if (!isIOS && !isAndroidApp && !/[?&]statusbar=1/.test(location.search)) {
+    // the Android app hands us its bridge slightly after load on some builds: look again once
+    if (/Android/i.test(ua) && !boot.waiting) {
+      boot.waiting = true;
+      window.addEventListener('askly-native-kb', boot, { once: true });
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    }
+    return;
+  }
+  if (window.__sbStarted) return;
+  window.__sbStarted = true;
 
   var cur = window.__earlyLight ? 'rgb(255,255,255)' : 'rgb(0,0,0)';
 
@@ -271,7 +292,7 @@
     }
     rootBg = rgb;
   }
-  var setRootBg = paintRoots;
+  var setRootBg = isAndroidApp ? function () {} : paintRoots;
 
   function parse(s) {
     if (!s || s === 'transparent') return null;

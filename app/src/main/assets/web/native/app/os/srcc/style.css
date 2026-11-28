@@ -13715,3 +13715,32 @@ body.light-mode #finderScreen { --f-bg: #fff; --f-field: #efefef; --f-text: #000
    --native-nav-bottom (0px outside the app, and 0px while the keyboard is open). */
 .app-container { height: calc(100vh - var(--native-nav-bottom, 0px)); }
 .screen { min-height: calc(100vh - var(--native-nav-bottom, 0px)); }
+
+
+/* ═══ ANDROID APP ONLY (html.android-app) — iOS and normal browsers never match ═══
+   --native-nav-bottom = height of the system navigation bar, supplied by the app. */
+
+/* Nothing may scroll the document itself (iOS already has this lock in kbengine.js). */
+html.android-app,
+html.android-app body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+
+/* Chat is position:fixed to the very bottom of the screen, so it sat under the nav bar:
+   stop it above the nav bar. The message input is inside it, so it lifts with it. */
+html.android-app .chat-panel { bottom: var(--native-nav-bottom, 0px) !important; height: auto !important; }
+
+/* Flat old-iOS tab bar, solid black / white so it merges with the system nav bar. */
+html.android-app .tab-bar {
+    left: 0; right: 0;
+    bottom: var(--native-nav-bottom, 0px) !important;
+    border-radius: 0;
+    box-shadow: none;
+    background: #000;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-top: 0.5px solid rgba(255,255,255,0.14);
+    padding-bottom: 0;
+}
+html.android-app body.light-mode .tab-bar {
+    background: #fff;
+    border-top-color: rgba(0,0,0,0.14);
+}
