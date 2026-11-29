@@ -34306,6 +34306,18 @@ document.addEventListener('contextmenu', (e) => {
             if (plus) { plus.click(); return true; }
         }
 
+        // 3b) chat "..." options menu
+        var om = document.getElementById('chatOptionsMenu');
+        if (om && om.classList.contains('open')) { om.classList.remove('open'); return true; }
+
+        // 3c) profile viewer (it is created and removed on the fly, so ask it directly)
+        var pvs = document.getElementById('profileViewScreen');
+        if (shown(pvs) && typeof closeProfileViewScreen === 'function') { closeProfileViewScreen(); return true; }
+
+        // 3d) old font style modal
+        var fsm = document.getElementById('fontStyleModal');
+        if (shown(fsm) && typeof closeFontStyleModal === 'function') { closeFontStyleModal(); return true; }
+
         // 4) any open modal screen: the top-most one, closed with its own close button
         var screens = Array.prototype.filter.call(document.querySelectorAll('.modal-screen'), shown);
         if (screens.length) {
@@ -34320,9 +34332,16 @@ document.addEventListener('contextmenu', (e) => {
             if (btn) { btn.click(); return true; }
         }
 
-        // 5) an open chat goes back to the list
+        // 4b) the font / poster editor on the Settings tab: close it first (without saving)
+        if (typeof _pe !== 'undefined' && _pe.open && typeof dismissPosterEditor === 'function') {
+            dismissPosterEditor();
+            return true;
+        }
+
+        // 5) an open chat goes back to the list (same test goBackToList itself uses)
         var cp = document.getElementById('chatPanel');
-        if (cp && cp.classList.contains('show-on-mobile') && !cp.classList.contains('slide-out')) {
+        if (cp && cp.style.display !== 'none' && !cp._closing && shown(cp)
+                && typeof currentChat !== 'undefined' && currentChat) {
             goBackToList();
             return true;
         }
