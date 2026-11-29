@@ -41,6 +41,27 @@
     send(msg);
   };
 
+  // Notifications (WebView has no Notification API):
+  //   AsklyNotifications.isEnabled()      -> true/false (permission + system switch)
+  //   AsklyNotifications.request()        -> Promise<boolean>; system prompt, or opens settings
+  //                                          if the user already denied it for good
+  //   AsklyNotifications.openSettings()   -> opens this app's notification settings
+  var notifResolvers = [];
+  window.__asklyNotifResult = function (ok) {
+    var r = notifResolvers; notifResolvers = [];
+    r.forEach(function (f) { try { f(!!ok); } catch (e) {} });
+  };
+  window.AsklyNotifications = {
+    isEnabled: function () { try { return !!B.notificationsEnabled(); } catch (e) { return false; } },
+    request: function () {
+      return new Promise(function (resolve) {
+        notifResolvers.push(resolve);
+        try { B.requestNotifications(); } catch (e) { window.__asklyNotifResult(false); }
+      });
+    },
+    openSettings: function () { try { B.openNotificationSettings(); } catch (e) {} }
+  };
+
   // Tells the web app to use the native keyboard height instead of the viewport size.
   window.AsklyNativeKB = true;
 

@@ -68,7 +68,7 @@ colours you set.
 - Local server supports HTTP Range requests (audio/video seeking) and sends `COEP: credentialless`, so cross-origin
   images/scripts load while `crossOriginIsolated` (SharedArrayBuffer) still works.
 - Not available in WebView: the page-level **Web Notifications API** (`new Notification(...)`). Push messages still
-  work through Firebase (below). The Android 13+ notification permission prompt is shown by the app at launch.
+  work through Firebase (below). Instead the app exposes `window.AsklyNotifications` (`isEnabled()`, `request()` → Promise<boolean>, `openSettings()`); the web app shows its own "Enable Notifications?" modal after login and calls `request()`, which shows the Android 13+ system prompt (or opens the app's notification settings if it was denied for good). The app no longer asks at launch.
 - In debuggable builds, remote debugging works through `chrome://inspect` on desktop Chrome.
 
 ## Push notifications (Firebase)

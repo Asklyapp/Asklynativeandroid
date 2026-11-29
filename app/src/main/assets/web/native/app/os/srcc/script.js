@@ -27587,6 +27587,13 @@ const VAPID_PUBLIC_KEY = 'BDomUVJyhBNmOCxs0uV9wgFOrHBEvK0peVy2ITbMuT2bnKBo0dujAu
 // ╚═══════════════════════════════════════════════════════════════════════════════╝
 
 async function requestNotificationPermission() {
+    // Android app (System WebView): no Notification API there, so ask the native app.
+    if (_isAndroidApp()) {
+        const ok = await window.AsklyNotifications.request();
+        if (ok) await subscribeViaAndroidApp();
+        return ok;
+    }
+
     if (!('Notification' in window)) {
         console.log('❌ Notifications not supported');
         return false;
@@ -27620,12 +27627,14 @@ async function requestNotificationPermission() {
     return false;
 }
 
-// ── Android app wrapper (GeckoView): no Web Push there, so the app hands us a
+// ── Android app wrapper (System WebView): no Notification API or Web Push there, so the
+// app asks for the OS permission (window.AsklyNotifications) and hands us a
 // Firebase (FCM) device token instead. Saved through the same RPC as a normal
 // subscription, as endpoint "fcm:<token>" with placeholder keys. The notify
 // worker recognises the "fcm:" prefix. iOS / desktop never run this.
 function _isAndroidApp() {
-    return typeof setSystemBars === 'function';
+    return typeof setSystemBars === 'function'
+        && typeof window.AsklyNotifications === 'object' && window.AsklyNotifications !== null;
 }
 
 async function _getAndroidPushToken() {
@@ -27665,7 +27674,7 @@ async function subscribeViaAndroidApp() {
 async function syncAndroidPushToken() {
     try {
         if (!_isAndroidApp() || !currentUser) return;
-        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        if (!window.AsklyNotifications.isEnabled()) return;
         const token = await _getAndroidPushToken();
         if (!token) return;
         const key = currentUser.id + ':' + token;
@@ -27741,7 +27750,12 @@ async function promptForNotifications() {
         return;
     }
     
-    if (Notification.permission === 'default') {
+    // Android app has no Notification API: ask the native app for the state instead.
+    const _perm = _isAndroidApp()
+        ? (window.AsklyNotifications.isEnabled() ? 'granted' : 'default')
+        : (('Notification' in window) ? Notification.permission : 'unsupported');
+
+    if (_perm === 'default') {
         console.log('📱 Showing notification permission modal...');
         
         // Show custom modal asking for permission
@@ -27776,7 +27790,7 @@ async function promptForNotifications() {
             modal.remove();
         };
         
-    } else if (Notification.permission === 'granted') {
+    } else if (_perm === 'granted') {
         console.log('✅ Permission already granted, subscribing...');
         await subscribeToPushNotifications();
     } else {

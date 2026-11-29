@@ -82,6 +82,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private static final int REQ_GEO = 4714;
 
     private static volatile boolean sVisible = false;
+    private boolean awaitingNotifSettings = false;
 
     /** True while the app is on screen (used to skip notifications, like the service worker does). */
     static boolean isVisible() { return sVisible; }
@@ -160,7 +161,8 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
         PushTokenStore.init(this);
         fetchPushToken();
-        askNotificationPermission();
+        // Notification permission is no longer asked at launch: the web app shows its own
+        // "Enable Notifications?" modal after login and calls AsklyNotifications.request().
         haptics = new Haptics(this);
 
         try {
@@ -220,6 +222,10 @@ public class MainActivity extends Activity implements AppController.Listener {
         super.onResume();
         if (controller != null) controller.onForeground();
         if (updater != null) updater.onResume();
+        if (awaitingNotifSettings) {
+            awaitingNotifSettings = false;
+            deliverNotifResult(notificationsEnabledNow());
+        }
     }
 
     @Override
@@ -590,6 +596,23 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
 
         @JavascriptInterface
+        public boolean notificationsEnabled() {
+            return trusted() && notificationsEnabledNow();
+        }
+
+        @JavascriptInterface
+        public void requestNotifications() {
+            if (!trusted()) return;
+            runOnUiThread(new Runnable() { public void run() { requestNotificationsFromPage(); } });
+        }
+
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            if (!trusted()) return;
+            runOnUiThread(new Runnable() { public void run() { openNotificationSettingsNow(); } });
+        }
+
+        @JavascriptInterface
         public String getState() {
             try { return stateJson().toString(); } catch (Exception e) { return "{}"; }
         }
@@ -646,6 +669,9 @@ public class MainActivity extends Activity implements AppController.Listener {
             boolean all = grantResults.length > 0;
             for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) all = false;
             if (all) req.grant(res); else req.deny();
+        } else if (requestCode == REQ_NOTIF) {
+            boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            deliverNotifResult(ok && notificationsEnabledNow());
         } else if (requestCode == REQ_GEO && pendingGeoCallback != null) {
             boolean ok = false;
             for (int r : grantResults) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
@@ -656,14 +682,67 @@ public class MainActivity extends Activity implements AppController.Listener {
     }
 
     /**
-     * WebView has no Web Notifications API, so the Android 13+ notification prompt (needed for
-     * push messages) is asked by the app itself, once, at launch.
+     * WebView has no Web Notifications API, so the page asks the app instead
+     * (window.AsklyNotifications, see bridge.js). Works on every Android version:
+     *  - Android 13+: shows the system POST_NOTIFICATIONS prompt, or opens the app's
+     *    notification settings if the user already denied it (Android stops showing the prompt).
+     *  - Android 12 and lower: no prompt exists; if the user switched notifications off, opens settings.
      */
-    private void askNotificationPermission() {
+    private boolean notificationsEnabledNow() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return nm == null || nm.areNotificationsEnabled();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void requestNotificationsFromPage() {
+        if (notificationsEnabledNow()) { deliverNotifResult(true); return; }
+        // Make sure the channel exists so the system lists it in the app's notification settings.
+        try { AsklyMessagingService.ensureChannel(this); } catch (Throwable ignored) {}
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            boolean askedBefore = prefs.getBoolean("notifAsked", false);
+            if (askedBefore && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                // Denied for good: the system will not show the prompt again.
+                openNotificationSettingsNow();
+                return;
+            }
+            prefs.edit().putBoolean("notifAsked", true).apply();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+            return;
         }
+        // Permission granted (or Android 12-) but notifications are switched off in settings.
+        openNotificationSettingsNow();
+    }
+
+    private void openNotificationSettingsNow() {
+        try {
+            awaitingNotifSettings = true;
+            Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(i);
+        } catch (Exception e) {
+            awaitingNotifSettings = false;
+            Log.w(TAG, "Couldn't open notification settings", e);
+            deliverNotifResult(false);
+        }
+    }
+
+    private void deliverNotifResult(final boolean ok) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript("window.__asklyNotifResult&&window.__asklyNotifResult(" + ok + ")", null);
+                }
+            }
+        });
     }
 
 
