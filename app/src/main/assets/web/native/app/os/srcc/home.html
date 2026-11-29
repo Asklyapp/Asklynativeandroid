@@ -193,7 +193,10 @@
 (function () { try {
   var ua = navigator.userAgent || '';
   var isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (!isIOS && !/[?&]statusbar=1/.test(location.search)) return;
+  // Android app (WebView with the native bridge): run too, but ONLY to colour the Android status bar
+  // (androidBars below). None of the iOS strip / theme-color / html-body background writes happen there.
+  var isAndroidApp = !isIOS && (!!window.AsklyNativeKB || typeof window.setSystemBars === 'function');
+  if (!isIOS && !isAndroidApp && !/[?&]statusbar=1/.test(location.search)) return;
 
   var cur = window.__earlyLight ? 'rgb(255,255,255)' : 'rgb(0,0,0)';
 
@@ -223,7 +226,9 @@
   var needsStrip = !!(window.CSS && CSS.supports && CSS.supports('anchor-name', '--a'));
   function layoutStrip() {
     inset = parseFloat(getComputedStyle(insetProbe).paddingTop) || 0;
-    if (needsStrip) {
+    if (isAndroidApp) {
+      strip.style.display = 'none';      // Android app: no strip, the app colours its own status bar
+    } else if (needsStrip) {
       // Safari 26+: Safari only needs a >10px-tall fixed box covering the sample point 4px below the top
       // edge. Push most of it ABOVE the screen so only ~7px is on the page, at the lowest opacity Safari
       // still accepts, so it is not noticeable even over a photo (profile poster screens).
@@ -474,6 +479,7 @@
 
   // Android app: colour the area under the Android status bar with the same colour.
   var _abCol = '';
+  window.__asklyResetBars = function () { _abCol = ''; };   // theme change sets the bar itself: forget the last sent colour
   function androidBars(c) {
     if (!window.AsklyNativeKB || !window.setSystemBars || !c) return;
     var hex = c, m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(c);
@@ -500,10 +506,15 @@
     var next = blend(list);
     var pc = pvSync(topEl);                               // profile page on top (yours or someone's)
     if (pc) { next = pc; tag = 'profile'; }
-    cur = next; strip.style.backgroundColor = next;                         // iOS 26 / 27: the strip
-    setMeta(cur);                                                           // iOS <= 18: theme-color meta
-    setRootBg(cur);                                                         // iOS <= 18 Home Screen: html + body
-    androidBars(cur);                                                       // Android app: status bar
+    cur = next;
+    if (isAndroidApp) {
+      androidBars(cur);                                                     // Android app: status bar only
+    } else {
+      strip.style.backgroundColor = next;                                   // iOS 26 / 27: the strip
+      setMeta(cur);                                                         // iOS <= 18: theme-color meta
+      setRootBg(cur);                                                       // iOS <= 18 Home Screen: html + body
+      androidBars(cur);
+    }
     sampleMs = sampleMs * 0.9 + (performance.now() - t0) * 0.1;
     if (dbg) {
       var mm = document.querySelector('meta[name="theme-color"]');

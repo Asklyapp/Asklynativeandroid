@@ -4656,7 +4656,7 @@ function _syncThemeColor() {
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = c;
     document.documentElement.style.background = c;
-    if (window.AsklyNativeKB && window.setSystemBars) { try { window.setSystemBars({ statusBar: c }); } catch (_) {} }   // Android app
+    if (window.AsklyNativeKB && window.setSystemBars) { try { window.setSystemBars({ statusBar: c }); if (window.__asklyResetBars) window.__asklyResetBars(); } catch (_) {} }   // Android app
 }
 
 function setTheme(theme) {
