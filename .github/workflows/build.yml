@@ -24,6 +24,9 @@ jobs:
             ''|*[!0-9.]*|.*|*.) echo "Bad version in version.json: '$VERSION'"; exit 1;;
           esac
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          # "releaseType" in version.json: "public" = also publish the APK to the public repo; anything else = beta.
+          TYPE="$(jq -r '.releaseType // "beta"' app/src/main/assets/web/native/app/os/srcc/version.json | tr 'A-Z' 'a-z')"
+          echo "RELEASE_TYPE=$TYPE" >> "$GITHUB_ENV"
           echo "Building Askly $VERSION"
 
       - name: Set up Java 17
@@ -48,15 +51,13 @@ jobs:
           VERSION_NAME: ${{ env.VERSION }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Publish APK as a GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Prepare APK and release notes
         run: |
           set -eu
           # The release tag IS the version from version.json (v5.0.9). Installed apps compare
           # this tag with the version.json bundled in them; a higher tag = "Askly is out of date".
           TAG="v${VERSION}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/release/app-release.apk "Askly-${TAG}.apk"
 
           JSON=app/src/main/assets/web/native/app/os/srcc/version.json
@@ -65,15 +66,41 @@ jobs:
             echo
             jq -r '.releaseNotes.changes[]? | "- " + .' "$JSON"
             echo
-            echo "Build #${{ github.run_number }} from commit ${{ github.sha }}."
+            echo "Build #${{ github.run_number }}."
           } > notes.md
 
+      # BETA (and public): every build is released in THIS repo (Asklynativeandroid), which is what beta apps check.
+      - name: Publish APK to this repo (beta)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
           # Pushing again without bumping the version replaces that version's release.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release delete "$TAG" --cleanup-tag --yes
           fi
           gh release create "$TAG" "Askly-${TAG}.apk" \
             --target "${{ github.sha }}" \
+            --title "Askly ${VERSION}" \
+            --notes-file notes.md \
+            --latest
+
+      # PUBLIC only: ONLY the APK (no source code) goes to the public Asklyapk repo.
+      - name: Publish APK to the public repo
+        if: env.RELEASE_TYPE == 'public'
+        env:
+          # The built-in token can't write to another repo: add a repository secret RELEASES_TOKEN
+          # (a token with Contents: read & write on Asklyapp/Asklyapk).
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_REPO: Asklyapp/Asklyapk
+        run: |
+          set -eu
+          if [ -z "$GH_TOKEN" ]; then echo "Missing repository secret RELEASES_TOKEN (needed for public releases)."; exit 1; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete "$TAG" --cleanup-tag --yes
+          fi
+          gh release create "$TAG" "Askly-${TAG}.apk" \
             --title "Askly ${VERSION}" \
             --notes-file notes.md \
             --latest

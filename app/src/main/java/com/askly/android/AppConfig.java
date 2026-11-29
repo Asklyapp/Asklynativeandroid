@@ -28,12 +28,16 @@ final class AppConfig {
     static final int NAV_BAR_MIN_DP = 0;
 
     /**
-     * GitHub repo that publishes the APK releases, as "owner/repo" (must be PUBLIC).
-     * On every launch the app asks GitHub for the latest release; if its version is higher than the
-     * bundled version.json, the app stops and shows the full-screen update page.
-     * Leave as "OWNER/REPO" to switch the update check off.
+     * GitHub repos that publish the APK releases, as "owner/repo" (must be PUBLIC to be readable).
+     * Which one is checked depends on "releaseType" in the version.json bundled in the installed app:
+     *   "public"            -> GITHUB_REPO_PUBLIC (only public releases)
+     *   anything else/beta  -> GITHUB_REPO_BETA   (every build)
+     * On every launch the app asks GitHub for the latest release of that repo; if its version is higher
+     * than the bundled version.json, the app stops and shows the full-screen update page.
+     * Leave a repo as "OWNER/REPO" to switch its update check off.
      */
-    static final String GITHUB_REPO = "Asklyapp/Asklynativeandroid";
+    static final String GITHUB_REPO_PUBLIC = "Asklyapp/Asklyapk";
+    static final String GITHUB_REPO_BETA = "Asklyapp/Asklynativeandroid";
 
     /** Help links for phones whose WebView is too old (shown as buttons, never as raw links). */
     static final String WEBVIEW_PLAY_MARKET = "market://details?id=com.google.android.webview";
