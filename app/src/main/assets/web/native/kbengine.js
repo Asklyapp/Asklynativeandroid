@@ -1733,6 +1733,65 @@ function resolveLiftContainer(input) {
   return { container, useTranslate: container.classList.contains('oldkl') };
 }
 
+// ── ANDROID APP: MEASURED LIFT ─────────────────────────────────────────────
+// In the Android app the web view is NOT resized: the keyboard just covers the bottom
+// `kbHeight` px of it, and the app tells us that height. The old formula worked it out
+// from the input's position at FOCUS time, but the page moves after that (the app sets
+// --native-nav-bottom to 0 when the keyboard opens, so <body> grows down by the nav bar
+// height; centred / bottom-docked panels move too), so the lift came out too small.
+// Instead we MEASURE: try the padding, read where the field really ends up, and correct
+// until it sits just above the keyboard. Works for any layout (docked, centred, scrolling).
+const NATIVE_LIFT_GAP = 12;   // px of space kept between the field (or its button) and the keyboard
+
+// The primary button right under the field (Continue / Sign In) should stay visible too.
+function nativeKeepVisibleEl(input, container) {
+  try {
+    const ir = input.getBoundingClientRect();
+    for (const b of container.querySelectorAll('button')) {
+      if (!(input.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if (!b.getClientRects().length) continue;
+      const br = b.getBoundingClientRect();
+      if (br.top >= ir.bottom - 1 && br.top - ir.bottom < 220) return b;
+    }
+  } catch (_) {}
+  return input;
+}
+
+function nativeLiftExtra(input, container, basePad, kbHeight) {
+  const keep = nativeKeepVisibleEl(input, container);
+  const target = window.innerHeight - kbHeight - NATIVE_LIFT_GAP;   // lowest allowed bottom edge
+  const prevT = container.style.transition;
+  const prevP = container.style.paddingBottom;
+  const bottomAt = (extra) => {
+    container.style.paddingBottom = (basePad + extra) + 'px';
+    void container.offsetHeight;                                    // force layout
+    return keep.getBoundingClientRect().bottom;
+  };
+  let extra = 0;
+  try {
+    container.style.transition = 'none';
+    const b0 = bottomAt(0);
+    const need = b0 - target;
+    if (need > 0) {
+      const b1 = bottomAt(need);
+      const moved = b0 - b1;                                        // how far `need` px of padding really lifted it
+      extra = moved > 0.5 ? Math.min(need * need / moved, need * 4) : need;
+      if (extra !== need) {
+        const resid = bottomAt(extra) - target;                     // one verify pass
+        if (resid > 1 && moved > 0.5) extra += resid * need / moved;
+      }
+      extra = Math.max(0, Math.min(extra, window.innerHeight));
+    }
+  } catch (_) {
+    extra = 0;
+  } finally {
+    container.style.paddingBottom = prevP;                          // go back, so the CSS transition animates the real change
+    void container.offsetHeight;
+    container.style.transition = prevT;
+  }
+  return extra;
+}
+
 function liftOtherInput(input, kbHeight, rect) {
   const { container, useTranslate } = resolveLiftContainer(input);
   if (!container) return;
@@ -1766,6 +1825,8 @@ function liftOtherInput(input, kbHeight, rect) {
     let extra = 0;
     if (liftParentAncestor) {
       extra = kbHeight;
+    } else if (NATIVE_KB) {
+      extra = nativeLiftExtra(input, container, basePad, kbHeight);   // Android app: measured, see above
     } else {
       const spaceBelow = window.innerHeight - r.bottom;
       if (spaceBelow < kbHeight) {
