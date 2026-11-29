@@ -3324,11 +3324,23 @@ async function seedRAMFromIDB(conversationId) {
 
 
 
-if ('serviceWorker' in navigator) {
+// Service worker = web / PWA only. The Android app serves its own files and gets push through
+// Firebase, so there it is NOT registered, and any worker left from older versions is removed once.
+if ('serviceWorker' in navigator && !(window.AsklyNativeKB || window.AsklyNotifications)) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/service-worker.js')
             .then(reg => console.log('Service Worker registered'))
             .catch(err => console.log('Service Worker registration failed:', err));
+    });
+} else if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        try {
+            if (!localStorage.getItem('askly_sw_removed')) {
+                navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))
+                    .then(() => window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : null)
+                    .then(() => localStorage.setItem('askly_sw_removed', '1')).catch(() => {});
+            }
+        } catch (_) {}
     });
 }
 
@@ -3421,7 +3433,7 @@ function markPresenceAway() {
 
 
 // ============== ANDROID DETECTION - PREVENT IOS KEYBOARD ==============
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !(window.AsklyNativeKB || window.AsklyNotifications)) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/service-worker.js').catch(() => {});
     });

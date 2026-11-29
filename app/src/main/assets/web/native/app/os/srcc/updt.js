@@ -324,7 +324,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-if ('serviceWorker' in navigator) {
+// Not in the Android app: it serves its own files and gets push through Firebase.
+if ('serviceWorker' in navigator && !(window.AsklyNativeKB || window.AsklyNotifications)) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/service-worker.js').catch(() => {});
     });
