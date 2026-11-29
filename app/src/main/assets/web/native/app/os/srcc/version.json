@@ -1,10 +1,10 @@
 {
   "releaseType": "beta",
-  "version": "5.0.25",
+  "version": "5.0.26",
   "minVersion": "1.0.0",
   "validUntil": "2026-09-05",
   "Signed": "",
-  "releaseDate": "2026-06-03",
+  "releaseDate": "2026-11-30",
   "releaseNotes": {
     "title": "Askly 5.0.0 — New design, voice chat, and more",
     "changes": [

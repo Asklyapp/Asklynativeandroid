@@ -1,4 +1,4 @@
-const APP_VERSION = '5.0.25';
+const APP_VERSION = '5.0.26';
 
 // Android app: fully offline, updated through APK releases, so no server update checks there.
 const IS_ANDROID_WRAPPER = !!window.AsklyNativeKB;

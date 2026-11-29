@@ -80,6 +80,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private static final int REQ_MEDIA = 4712;
     private static final int REQ_NOTIF = 4713;
     private static final int REQ_GEO = 4714;
+    private static final int REQ_PHOTOS = 4715;
 
     private static volatile boolean sVisible = false;
     private boolean awaitingNotifSettings = false;
@@ -246,6 +247,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (photoPicker != null) { closePhotoPicker(); finishFileChooser(null); return; }
         if (customView != null) { hideCustomView(); return; }
         if (webView == null) { defaultBack(); return; }
         if (backWaiting) return;
@@ -465,6 +467,15 @@ public class MainActivity extends Activity implements AppController.Listener {
         public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (filePathCallback != null) filePathCallback.onReceiveValue(null);
             filePathCallback = cb;
+            // Photos: our own picker inside the app (never the phone's one).
+            if (NativePhotoPicker.wants(params)) {
+                final boolean multi = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                final boolean video = NativePhotoPicker.acceptsVideo(params);
+                runOnUiThread(new Runnable() {
+                    public void run() { openPhotoPicker(multi, video); }
+                });
+                return true;
+            }
             try {
                 startActivityForResult(params.createIntent(), REQ_FILE);
             } catch (Exception e) {
@@ -552,6 +563,44 @@ public class MainActivity extends Activity implements AppController.Listener {
             Log.d(TAG, "console: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
             return true;
         }
+    }
+
+    // ---- Own photo picker -------------------------------------------------
+
+    private NativePhotoPicker photoPicker;
+    private boolean pickerMulti, pickerVideo;
+    private volatile int pickerTopPx, pickerBottomPx;
+
+    private void finishFileChooser(Uri[] result) {
+        ValueCallback<Uri[]> cb = filePathCallback;
+        filePathCallback = null;
+        if (cb != null) cb.onReceiveValue(result);
+    }
+
+    private void openPhotoPicker(boolean multi, boolean video) {
+        pickerMulti = multi;
+        pickerVideo = video;
+        if (NativePhotoPicker.hasAccess(this)) { showPhotoPicker(); return; }
+        requestPermissions(NativePhotoPicker.permissions(), REQ_PHOTOS);
+    }
+
+    private void showPhotoPicker() {
+        if (photoPicker != null) return;
+        float dn = getResources().getDisplayMetrics().density;
+        photoPicker = new NativePhotoPicker(this, pickerMulti, pickerVideo,
+                pickerTopPx / dn, pickerBottomPx / dn,
+                new NativePhotoPicker.Listener() {
+                    public void onDone(Uri[] uris) { closePhotoPicker(); finishFileChooser(uris); }
+                    public void onCancel() { closePhotoPicker(); finishFileChooser(null); }
+                });
+        root.addView(photoPicker, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void closePhotoPicker() {
+        if (photoPicker == null) return;
+        root.removeView(photoPicker);
+        photoPicker = null;
     }
 
     private void hideCustomView() {
@@ -669,6 +718,12 @@ public class MainActivity extends Activity implements AppController.Listener {
             boolean all = grantResults.length > 0;
             for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) all = false;
             if (all) req.grant(res); else req.deny();
+        } else if (requestCode == REQ_PHOTOS) {
+            if (NativePhotoPicker.hasAccess(this)) showPhotoPicker();
+            else {
+                toast("Allow photo access to choose a picture");
+                finishFileChooser(null);
+            }
         } else if (requestCode == REQ_NOTIF) {
             boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             deliverNotifResult(ok && notificationsEnabledNow());
@@ -1198,7 +1253,10 @@ public class MainActivity extends Activity implements AppController.Listener {
         // 3-button navigation: never let the web view draw under the buttons. Some devices report
         // a too-small / zero bottom inset, so use the system's own nav bar height as a floor.
         // Gesture navigation (swipe, no buttons): nothing to protect, the page may use the full height.
-        if (isGestureNav(insets)) navBottom = 0;
+        // The REAL insets decide, not the settings: some phones (Xiaomi, Huawei, Samsung "hide bar")
+        // report 3-button mode while the bar is hidden / swiped away, which used to leave a black
+        // strip at the bottom. No visible buttons => nothing is reserved at all.
+        if (!navButtonsVisible(insets, imeBottom)) navBottom = 0;
         else if (!fullscreen) navBottom = Math.max(navBottom, extraNavBottom(insets, imeBottom <= navBottom));
         // The web view now runs under the navigation bar (full screen). The app does NOT draw a
         // bottom bar; it reports the sizes and the page reserves the space itself (see
@@ -1222,6 +1280,15 @@ public class MainActivity extends Activity implements AppController.Listener {
         currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
         if (blockScreen != null) blockScreen.setInsetsDp(insTop, insBottom);
+        pickerTopPx = top;
+        pickerBottomPx = navBottomPx(insets);
+        if (photoPicker != null) photoPicker.setInsets(pickerTopPx, pickerBottomPx);
+    }
+
+    private int navBottomPx(WindowInsets insets) {
+        return Build.VERSION.SDK_INT >= 30
+                ? insets.getInsets(WindowInsets.Type.systemBars()).bottom
+                : insets.getSystemWindowInsetBottom();
     }
 
     /**
@@ -1264,6 +1331,20 @@ public class MainActivity extends Activity implements AppController.Listener {
         } catch (Exception e) {
             return -1;
         }
+    }
+
+    /** True only while the on-screen back/home/recents buttons are really showing. */
+    @SuppressWarnings("deprecation")
+    private boolean navButtonsVisible(WindowInsets insets, int imeBottom) {
+        if (navMode() == 2) return false;                       // gesture navigation
+        if (Build.VERSION.SDK_INT >= 30) {
+            if (!insets.isVisible(WindowInsets.Type.navigationBars())) return false;   // swiped away / hidden
+            // Gesture pill or hidden bar: nothing tappable at the bottom.
+            return insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0;
+        }
+        // Android 8-10: the system inset is 0 when the bar is hidden (and no keyboard is open).
+        if (imeBottom == 0) return false;
+        return !isGestureNav(insets);
     }
 
     /** True when the phone uses swipe gestures instead of the on-screen buttons. */
