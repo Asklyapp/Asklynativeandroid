@@ -134,6 +134,18 @@ final class LocalServer {
                 return;
             }
 
+            // Service workers are not allowed in the app: never serve one, whatever the page does.
+            boolean swRequest = false;
+            for (String line : head.split("\r\n")) {
+                if (line.regionMatches(true, 0, "service-worker:", 0, 15)) { swRequest = true; break; }
+            }
+            String lowerPath = path.toLowerCase();
+            if (swRequest || lowerPath.endsWith("/service-worker.js") || lowerPath.endsWith("/sw.js")
+                    || lowerPath.endsWith("/serviceworker.js")) {
+                respond(out, 404, "Not Found", "text/plain", "Service workers are disabled".getBytes(), headOnly);
+                return;
+            }
+
             byte[] data = AssetStore.get().data(path);
             if (data == null) {
                 respond(out, 404, "Not Found", "text/plain", "Not found".getBytes(), headOnly);

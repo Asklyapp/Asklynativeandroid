@@ -152,6 +152,14 @@ public class MainActivity extends Activity implements AppController.Listener {
         AssetStore.init(this);
         updater = new AppUpdater(this, new AppUpdater.Listener() {
             public void onUpdateRequired(String version, String notes) { showUpdateRequired(version); }
+            public void onInstallUi(final String title, final String body, final int pct) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (blockScreen == null) return;
+                        if (title == null) blockScreen.setIdle(); else blockScreen.setBusy(title, body, pct);
+                    }
+                });
+            }
         });
         // A newer release was already seen on an earlier launch and we are still the old version:
         // block right away (no web view, no JavaScript), and re-check GitHub in the background.
@@ -247,6 +255,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (updater != null && updater.isInstalling()) return;   // stay on the install screen
         if (photoPicker != null) { closePhotoPicker(); finishFileChooser(null); return; }
         if (customView != null) { hideCustomView(); return; }
         if (webView == null) { defaultBack(); return; }
@@ -350,6 +359,7 @@ public class MainActivity extends Activity implements AppController.Listener {
             Log.w(TAG, "No document-start script support: " + t);
         }
 
+        blockServiceWorkers();
         webView.setWebViewClient(new AppWebViewClient());
         webView.setWebChromeClient(new AppChromeClient());
         webView.setDownloadListener(new android.webkit.DownloadListener() {
@@ -357,6 +367,26 @@ public class MainActivity extends Activity implements AppController.Listener {
                 startDownload(url, ua, cd, mime);
             }
         });
+    }
+
+    /** Service workers can never run in the app: every request they make is refused. */
+    private void blockServiceWorkers() {
+        try {
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.SERVICE_WORKER_BASIC_USAGE)) return;
+            android.webkit.ServiceWorkerController c = android.webkit.ServiceWorkerController.getInstance();
+            c.setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+                @Override
+                public android.webkit.WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    return new android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Blocked",
+                            new java.util.HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
+                }
+            });
+            c.getServiceWorkerWebSettings().setBlockNetworkLoads(true);
+            c.getServiceWorkerWebSettings().setAllowContentAccess(false);
+            c.getServiceWorkerWebSettings().setAllowFileAccess(false);
+        } catch (Throwable t) {
+            Log.w(TAG, "Couldn't configure service worker blocking: " + t);
+        }
     }
 
     private void injectBridgeFallback(String url) {

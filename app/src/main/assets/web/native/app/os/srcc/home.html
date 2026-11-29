@@ -2882,8 +2882,8 @@
     </div>
 
     <script>
-        // Register Service Worker for offline support (web / PWA only: the Android app serves its own files)
-        if ('serviceWorker' in navigator && !(window.AsklyNativeKB || window.AsklyNotifications)) {
+        // Register Service Worker for offline support (the Android app blocks this natively)
+        if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
                 .then(reg => console.log('Service Worker registered:', reg))
                 .catch(err => console.log('Service Worker registration failed:', err));

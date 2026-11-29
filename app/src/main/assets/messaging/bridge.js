@@ -15,6 +15,19 @@
     try { return JSON.parse(JSON.stringify(v)); } catch (e) { return null; }
   }
 
+  // Service workers are disabled in the app. The app blocks them natively; this makes the page's
+  // own register() calls fail quietly and removes any worker / cache left by older versions.
+  try {
+    var sw = navigator.serviceWorker;
+    if (sw) {
+      var off = function () { return Promise.reject(new DOMException("Service workers are disabled in the app", "SecurityError")); };
+      Object.defineProperty(sw, "register", { value: off, configurable: true });
+      Object.defineProperty(sw, "getRegistrations", { value: function () { return Promise.resolve([]); }, configurable: true });
+      Object.defineProperty(sw, "getRegistration", { value: function () { return Promise.resolve(undefined); }, configurable: true });
+      Object.defineProperty(sw, "controller", { value: null, configurable: true });
+    }
+  } catch (e) {}
+
   window.updateNativeApp = function () { send({ type: "updateNativeApp" }); };
 
   window.triggerHapticPattern = function (pattern) {

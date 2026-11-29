@@ -3324,23 +3324,12 @@ async function seedRAMFromIDB(conversationId) {
 
 
 
-// Service worker = web / PWA only. The Android app serves its own files and gets push through
-// Firebase, so there it is NOT registered, and any worker left from older versions is removed once.
-if ('serviceWorker' in navigator && !(window.AsklyNativeKB || window.AsklyNotifications)) {
+// Service worker (the Android app blocks it natively, so nothing special is needed here).
+if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/service-worker.js')
             .then(reg => console.log('Service Worker registered'))
             .catch(err => console.log('Service Worker registration failed:', err));
-    });
-} else if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        try {
-            if (!localStorage.getItem('askly_sw_removed')) {
-                navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister())))
-                    .then(() => window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : null)
-                    .then(() => localStorage.setItem('askly_sw_removed', '1')).catch(() => {});
-            }
-        } catch (_) {}
     });
 }
 
@@ -3433,7 +3422,7 @@ function markPresenceAway() {
 
 
 // ============== ANDROID DETECTION - PREVENT IOS KEYBOARD ==============
-if ('serviceWorker' in navigator && !(window.AsklyNativeKB || window.AsklyNotifications)) {
+if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/service-worker.js').catch(() => {});
     });
@@ -34289,4 +34278,64 @@ document.addEventListener('contextmenu', (e) => {
     flag();
     document.addEventListener('DOMContentLoaded', flag);
     window.addEventListener('load', flag);
+})();
+
+
+// ============== ANDROID BACK BUTTON ==============
+// The Android app fires "askly-native-back" when the phone's Back button / gesture is used.
+// Calling preventDefault() means "handled"; otherwise the app goes back in history or leaves.
+(function () {
+    function shown(el) {
+        if (!el) return false;
+        var cs = getComputedStyle(el);
+        return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0;
+    }
+    function handleBack() {
+        // 1) full-screen photo viewer
+        var pv = document.getElementById('chatPhotoViewerModal');
+        if (shown(pv)) { closeChatPhotoViewer(); return true; }
+
+        // 2) privacy page overlay
+        var priv = document.getElementById('privacyIframeOverlay');
+        if (shown(priv) && typeof dismissPrivacyFrame === 'function') { dismissPrivacyFrame(); return true; }
+
+        // 3) "+" sheet in the chat
+        var sheet = document.getElementById('cpSheet');
+        if (sheet && sheet.classList.contains('open')) {
+            var plus = document.getElementById('chatPlusExpander');
+            if (plus) { plus.click(); return true; }
+        }
+
+        // 4) any open modal screen: the top-most one, closed with its own close button
+        var screens = Array.prototype.filter.call(document.querySelectorAll('.modal-screen'), shown);
+        if (screens.length) {
+            var top = screens[0], topZ = -Infinity;
+            screens.forEach(function (el) {
+                var z = parseInt(getComputedStyle(el).zIndex, 10);
+                if (isNaN(z)) z = 0;
+                if (z >= topZ) { topZ = z; top = el; }   // later in the page wins a tie
+            });
+            if (top.id === 'voiceChatScreen') return true;   // never hang up a call by accident
+            var btn = top.querySelector('button[id^="close"]') || top.querySelector('.modal-header button');
+            if (btn) { btn.click(); return true; }
+        }
+
+        // 5) an open chat goes back to the list
+        var cp = document.getElementById('chatPanel');
+        if (cp && cp.classList.contains('show-on-mobile') && !cp.classList.contains('slide-out')) {
+            goBackToList();
+            return true;
+        }
+
+        // 6) any other tab goes home
+        if (typeof _currentTab !== 'undefined' && _currentTab !== 'home') {
+            if (_currentTab === 'post' && typeof _closeAskTab === 'function') _closeAskTab();
+            else switchTab('home');
+            return true;
+        }
+        return false;   // already home: the app leaves to the background
+    }
+    window.addEventListener('askly-native-back', function (e) {
+        try { if (handleBack()) e.preventDefault(); } catch (_) {}
+    });
 })();

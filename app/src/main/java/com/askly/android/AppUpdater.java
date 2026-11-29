@@ -53,7 +53,11 @@ final class AppUpdater {
     private static final String VERSION_JSON = "/native/app/os/srcc/version.json";
     private static final String PREF_REQUIRED = "requiredVersion";
 
-    interface Listener { void onUpdateRequired(String version, String notes); }
+    interface Listener {
+        void onUpdateRequired(String version, String notes);
+        /** Install screen text. title == null: back to the normal "out of date" screen. pct < 0: spinner. */
+        void onInstallUi(String title, String body, int pct);
+    }
 
     private static final class Release {
         String version; String tag; String notes; String url; long size;
@@ -63,7 +67,7 @@ final class AppUpdater {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
 
-    private boolean checking = false, downloading = false, awaitingPermission = false;
+    private boolean checking = false, downloading = false, awaitingPermission = false, installing = false;
     private long lastCheck = 0;
     private Release pending;
     private AlertDialog dialog;
@@ -134,6 +138,9 @@ final class AppUpdater {
         try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; }
     }
 
+    /** True from the moment the download starts until the install fails or is cancelled. */
+    boolean isInstalling() { return installing; }
+
     /** The "Update" button on the blocking screen. */
     void install() {
         if (pending != null) { onDownloadTapped(pending); return; }
@@ -150,7 +157,7 @@ final class AppUpdater {
     void check(boolean force) { check(force, false); }
 
     private void check(boolean force, final boolean userAsked) {
-        if (!enabled() || checking || downloading) return;
+        if (!enabled() || checking || downloading || installing) return;
         if (!force && System.currentTimeMillis() - lastCheck < RECHECK_MS) return;
         checking = true;
         bg.execute(new Runnable() {
@@ -181,6 +188,7 @@ final class AppUpdater {
 
     /** Back from the "allow installs" settings screen, or just returning to the app. */
     void onResume() {
+        if (installing) return;   // back from the Android install prompt: stay on the install screen
         if (awaitingPermission && pending != null && canInstall()) {
             awaitingPermission = false;
             startDownload(pending);
@@ -300,30 +308,18 @@ final class AppUpdater {
 
     private void showProgress() {
         dismiss();
-        int pad = Math.round(24 * act.getResources().getDisplayMetrics().density);
-        LinearLayout box = new LinearLayout(act);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, pad / 2, pad, 0);
-        status = new TextView(act);
-        status.setText("Keep the app open while the update downloads.");
-        status.setGravity(Gravity.START);
-        box.addView(status);
-        bar = new ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = pad / 2;
-        box.addView(bar, lp);
-        dialog = new AlertDialog.Builder(act)
-                .setTitle("Downloading update")
-                .setView(box)
-                .setCancelable(false)
-                .show();
         act.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        listener.onInstallUi("Updating Askly", "Downloading the update…\nKeep this screen open.", 0);
+    }
+
+    private void endInstall() {
+        installing = false;
+        act.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        listener.onInstallUi(null, null, 0);
     }
 
     private void showError(String msg, final Release retry) {
-        act.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        endInstall();
         dismiss();
         if (act.isFinishing()) return;
         AlertDialog.Builder b = new AlertDialog.Builder(act).setTitle("Update failed").setMessage(msg)
@@ -344,6 +340,7 @@ final class AppUpdater {
     private void startDownload(final Release r) {
         if (downloading) return;
         downloading = true;
+        installing = true;
         showProgress();
         registerReceiver();
         bg.execute(new Runnable() {
@@ -392,7 +389,10 @@ final class AppUpdater {
                     }
 
                     main.post(new Runnable() {
-                        public void run() { if (status != null) status.setText("Installing… confirm the Android prompt."); }
+                        public void run() {
+                            listener.onInstallUi("Installing update",
+                                    "Tap Install on the Android prompt.\nAskly restarts when it is done.", -1);
+                        }
                     });
                     Intent cb = new Intent(ACTION).setPackage(act.getPackageName());
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
@@ -415,11 +415,8 @@ final class AppUpdater {
     }
 
     private void setProgress(int pct, long done, long total) {
-        if (bar != null) bar.setProgress(pct);
-        if (status != null) {
-            status.setText("Keep the app open while the update downloads.\n"
-                    + (done / 1048576) + " / " + (total / 1048576) + " MB");
-        }
+        listener.onInstallUi("Updating Askly", "Downloading the update…\nKeep this screen open.\n"
+                + (done / 1048576) + " / " + (total / 1048576) + " MB", pct);
     }
 
     @SuppressWarnings("deprecation")
@@ -429,20 +426,24 @@ final class AppUpdater {
             public void onReceive(Context ctx, Intent i) {
                 int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
                 if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    listener.onInstallUi("Installing update",
+                            "Tap Install on the Android prompt.\nAskly restarts when it is done.", -1);
                     Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                     if (confirm != null) {
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         try { act.startActivity(confirm); } catch (Exception ignored) { }
                     }
                 } else if (st == PackageInstaller.STATUS_SUCCESS) {
-                    downloading = false;   // the system restarts the app
+                    downloading = false;
+                    // Android now replaces the app and closes it. Stay on the install screen until then.
+                    listener.onInstallUi("Update installed", "Restarting Askly…", -1);
                 } else {
                     downloading = false;
                     String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                     unregisterReceiver();
                     // Cancelled by the user on the Android prompt: just close quietly.
                     if (st == PackageInstaller.STATUS_FAILURE_ABORTED) {
-                        act.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        endInstall();
                         dismiss();
                     } else {
                         showError(msg == null ? "The installer rejected the update." : msg, null);

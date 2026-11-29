@@ -21,10 +21,17 @@ final class BlockScreen extends ScrollView {
 
     private final LinearLayout column;
     private final Activity act;
+    private final TextView titleView;
+    private final TextView bodyView;
+    private final String idleTitle, idleBody;
+    private final android.widget.ProgressBar busyBar;
+    private final java.util.List<View> buttons = new java.util.ArrayList<>();
 
     BlockScreen(Activity act, String title, String body) {
         super(act);
         this.act = act;
+        this.idleTitle = title;
+        this.idleBody = body;
         setBackgroundColor(Color.BLACK);
         setFillViewport(true);
         setClickable(true);
@@ -52,6 +59,7 @@ final class BlockScreen extends ScrollView {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tl.topMargin = dp(24);
         column.addView(t, tl);
+        titleView = t;
 
         TextView b = new TextView(act);
         b.setText(body);
@@ -63,6 +71,31 @@ final class BlockScreen extends ScrollView {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bl.topMargin = dp(12);
         column.addView(b, bl);
+        bodyView = b;
+
+        busyBar = new android.widget.ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal);
+        busyBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams pbl = new LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT);
+        pbl.topMargin = dp(24);
+        column.addView(busyBar, pbl);
+    }
+
+    /** Busy mode (download / install): new text, a progress bar (pct < 0 = spinning), buttons hidden. */
+    void setBusy(String title, String body, int pct) {
+        titleView.setText(title);
+        bodyView.setText(body);
+        busyBar.setVisibility(View.VISIBLE);
+        busyBar.setIndeterminate(pct < 0);
+        if (pct >= 0) { busyBar.setMax(100); busyBar.setProgress(pct); }
+        for (View v : buttons) v.setVisibility(View.GONE);
+    }
+
+    /** Back to the normal screen with its buttons. */
+    void setIdle() {
+        titleView.setText(idleTitle);
+        bodyView.setText(idleBody);
+        busyBar.setVisibility(View.GONE);
+        for (View v : buttons) v.setVisibility(View.VISIBLE);
     }
 
     /** Safe-area padding (dp) so nothing sits under the status or navigation bar. */
@@ -88,6 +121,7 @@ final class BlockScreen extends ScrollView {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
         lp.topMargin = dp(primary ? 28 : 12);
         column.addView(btn, lp);
+        buttons.add(btn);
         return this;
     }
 
