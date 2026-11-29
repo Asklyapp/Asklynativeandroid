@@ -13732,15 +13732,6 @@ html.native-app body {
     min-height: 0;
     transform: translateZ(0);
 }
-/* Keyboard open: back to the plain page layout (no fixed/transformed body). */
-html.native-app.native-kb-open body {
-    position: static;
-    transform: none;
-    top: auto; left: auto; right: auto; bottom: auto;
-    width: 100%;
-    height: 100%;
-    min-height: 100vh;
-}
 .app-container { height: var(--app-vh); }
 .screen { min-height: var(--app-vh); }
 

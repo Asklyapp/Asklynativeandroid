@@ -1,9 +1,9 @@
 {
-  "version": "5.0.11",
+  "version": "5.0.1",
   "minVersion": "1.0.0",
   "validUntil": "2026-09-05",
   "Signed": "",
-  "releaseDate": "2026-11-29",
+  "releaseDate": "2026-06-03",
   "releaseNotes": {
     "title": "Askly 5.0.0 — New design, voice chat, and more",
     "changes": [

@@ -27563,21 +27563,19 @@ overlay.style.cssText = `
 
 
     // ── Keyboard handling per platform ──────────────────────────────────────
-    // Load the keyboard engine only on Apple devices (iPhone / iPad / iPod, incl. iPadOS posing as
-    // a Mac) and inside our own Android app (window.AsklyNativeKB, set by the app: there the engine
-    // lifts the chat with the keyboard height the app reports). Android browsers never load it.
-    // Android + Firefox: no engine; instead ask the
+    // Apple devices ONLY (iPhone / iPad / iPod, incl. iPadOS posing as a Mac):
+    // load the native keyboard engine. Android (browser or app) never loads it.
+    // Android + Firefox (incl. the GeckoView app): no engine; instead ask the
     // browser to shrink the layout viewport when the keyboard opens, so the
     // bottom of the page lifts up above the keyboard.
     (function () {
         const ua = navigator.userAgent || '';
         const isApple = /iPhone|iPad|iPod/i.test(ua) ||
             (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
-        const isNativeKbApp = !!window.AsklyNativeKB;
         const isAndroidFirefox = /Android/i.test(ua) &&
             (/Firefox\//i.test(ua) || (typeof _isAndroidApp === 'function' && _isAndroidApp()));
 
-        if (isApple || isNativeKbApp) {
+        if (isApple) {
             fetch('/native/kbengine.js')
                 .then(response => response.text())
                 .then(code => (new Function(code))())
@@ -27612,56 +27610,26 @@ const VAPID_PUBLIC_KEY = 'BDomUVJyhBNmOCxs0uV9wgFOrHBEvK0peVy2ITbMuT2bnKBo0dujAu
 // ║  NOTIFICATIONS & PUSH                                                         ║
 // ╚═══════════════════════════════════════════════════════════════════════════════╝
 
-// Android app (WebView): there is no Web Notifications API, so permission goes through the app
-// (AsklyBridge). Only phones WITH Google Play services can get FCM push, so only those are asked.
-const _androidNotif = { resolve: null };
-window.__asklyNotifResult = function (state) {
-    const r = _androidNotif.resolve; _androidNotif.resolve = null;
-    if (r) r(state);
-};
-function _notifSupported() {
-    if (_isAndroidApp()) {
-        try { return !!(window.AsklyBridge && AsklyBridge.hasPlayServices && AsklyBridge.hasPlayServices()); }
-        catch (_) { return false; }
-    }
-    return 'Notification' in window;
-}
-function _notifPermission() {            // 'default' | 'granted' | 'denied'
-    if (_isAndroidApp()) {
-        try { return AsklyBridge.notifState() || 'denied'; } catch (_) { return 'denied'; }
-    }
-    return ('Notification' in window) ? Notification.permission : 'denied';
-}
-function _askNotifPermission() {
-    if (_isAndroidApp()) {
-        return new Promise(function (resolve) {
-            _androidNotif.resolve = resolve;
-            try { AsklyBridge.requestNotifications(); } catch (_) { resolve('denied'); }
-        });
-    }
-    return Notification.requestPermission();
-}
-
 async function requestNotificationPermission() {
-    if (!_notifSupported()) {
+    if (!('Notification' in window)) {
         console.log('❌ Notifications not supported');
         return false;
     }
 
-    if (!_isAndroidApp() && !('serviceWorker' in navigator)) {
+    if (!('serviceWorker' in navigator)) {
         console.log('❌ Service Worker not supported');
         return false;
     }
 
-    console.log('🔔 Current permission:', _notifPermission());
+    console.log('🔔 Current permission:', Notification.permission);
 
     // Check current permission
-    let permission = _notifPermission();
+    let permission = Notification.permission;
 
     if (permission === 'default') {
         console.log('📱 Requesting notification permission...');
         // Request permission
-        permission = await _askNotifPermission();
+        permission = await Notification.requestPermission();
         console.log('📱 Permission result:', permission);
     }
 
@@ -27721,7 +27689,7 @@ async function subscribeViaAndroidApp() {
 async function syncAndroidPushToken() {
     try {
         if (!_isAndroidApp() || !currentUser) return;
-        if (!_notifSupported() || _notifPermission() !== 'granted') return;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
         const token = await _getAndroidPushToken();
         if (!token) return;
         const key = currentUser.id + ':' + token;
@@ -27797,12 +27765,7 @@ async function promptForNotifications() {
         return;
     }
     
-    if (!_notifSupported()) {
-        console.log('⚠️ Notifications not available on this device');
-        return;
-    }
-
-    if (_notifPermission() === 'default') {
+    if (Notification.permission === 'default') {
         console.log('📱 Showing notification permission modal...');
         
         // Show custom modal asking for permission
@@ -27837,7 +27800,7 @@ async function promptForNotifications() {
             modal.remove();
         };
         
-    } else if (_notifPermission() === 'granted') {
+    } else if (Notification.permission === 'granted') {
         console.log('✅ Permission already granted, subscribing...');
         await subscribeToPushNotifications();
     } else {
@@ -27850,9 +27813,6 @@ async function promptForNotifications() {
 // _handleNotifFlag() prompts (once per session) only when it is 'N'.
 let _notifPromptedThisSession = false;
 function _handleNotifFlag(n) {
-    // Android app: the account may already say 'Y' (enabled on another device / an older install) while THIS
-    // phone has never granted permission. Treat that like 'N' so the same web popup is shown here.
-    if (n === 'Y' && _isAndroidApp() && _notifSupported() && _notifPermission() === 'default') n = 'N';
     if (n === 'Y') syncAndroidPushToken();  // Android app only; no-op everywhere else
     if (n !== 'N') return;                 // 'Y' (or missing) → never prompt
     if (_notifPromptedThisSession) return; // don't nag again after "Not Now"
@@ -34331,34 +34291,3 @@ document.addEventListener('contextmenu', (e) => {
     document.addEventListener('DOMContentLoaded', flag);
     window.addEventListener('load', flag);
 })();
-
-
-// ── Dev tools (hidden): type  Dev-tools=logs  into the main search bar to load the log viewer. ──
-// Nothing is loaded until then. It adds a gear button that opens the logs.
-(function () {
-    function loadDevLogs() {
-        if (window.__asklyDevLogs) { window.__asklyDevLogs.show(); return; }
-        if (window.__asklyDevLogsLoading) return;
-        window.__asklyDevLogsLoading = true;
-        const tag = document.createElement('script');
-        tag.src = '/native/devtools-logs.js?t=' + Date.now();
-        tag.onerror = () => { window.__asklyDevLogsLoading = false; console.error('devtools-logs.js failed to load'); };
-        document.head.appendChild(tag);
-    }
-    document.addEventListener('input', (e) => {
-        const el = e.target;
-        if (!el || el.id !== 'navSearchInput') return;
-        if (String(el.value).trim().toLowerCase() !== 'dev-tools=logs') return;
-        el.value = '';
-        el.dispatchEvent(new Event('input', { bubbles: true }));   // reset the search results
-        loadDevLogs();
-    }, true);
-})();
-
-
-// Android app: while the keyboard is open the nav-bar wrapper (see style.css, "ANDROID APP") steps aside,
-// so the page has exactly the geometry the keyboard engine was built for. The app reports nav-bottom = 0
-// then anyway, so nothing visibly moves.
-window.addEventListener('askly-native-kb', (e) => {
-    document.documentElement.classList.toggle('native-kb-open', !!(e.detail && e.detail.height > 0));
-});

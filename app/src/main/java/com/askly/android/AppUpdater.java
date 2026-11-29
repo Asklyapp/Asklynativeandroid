@@ -172,52 +172,7 @@ final class AppUpdater {
         check(false);
     }
 
-    /**
-     * Preferred: github.com/<repo>/releases/latest answers with a redirect to .../releases/tag/<tag>.
-     * That is NOT part of the rate-limited REST API (60 requests/hour per IP, which phones sharing a
-     * network use up quickly). The APK link follows the workflow's naming: Askly-<tag>.apk.
-     * Falls back to the REST API if the redirect isn't there.
-     */
     private Release fetchLatest() throws Exception {
-        Release r = null;
-        try { r = fetchViaRedirect(); } catch (Exception ignored) { }
-        return r != null ? r : fetchViaApi();
-    }
-
-    private static String versionOfTag(String tag) {
-        Matcher m = Pattern.compile("^[vV]?(\\d+(?:\\.\\d+)+)$").matcher(tag == null ? "" : tag.trim());
-        return m.find() ? m.group(1) : null;
-    }
-
-    private Release fetchViaRedirect() throws Exception {
-        URL url = new URL("https://github.com/" + AppConfig.GITHUB_REPO + "/releases/latest");
-        HttpURLConnection c = (HttpURLConnection) url.openConnection();
-        c.setInstanceFollowRedirects(false);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "Askly-Android");
-        try {
-            int code = c.getResponseCode();
-            if (code < 300 || code >= 400) return null;
-            String loc = c.getHeaderField("Location");
-            if (loc == null) return null;
-            int i = loc.lastIndexOf("/releases/tag/");
-            if (i < 0) return null;
-            String tag = java.net.URLDecoder.decode(loc.substring(i + "/releases/tag/".length()), "UTF-8");
-            String version = versionOfTag(tag);
-            if (version == null) return null;
-            Release r = new Release();
-            r.tag = tag;
-            r.version = version;
-            r.notes = "";
-            r.url = "https://github.com/" + AppConfig.GITHUB_REPO + "/releases/download/" + tag + "/Askly-" + tag + ".apk";
-            return r;
-        } finally {
-            c.disconnect();
-        }
-    }
-
-    private Release fetchViaApi() throws Exception {
         URL url = new URL("https://api.github.com/repos/" + AppConfig.GITHUB_REPO + "/releases/latest");
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
         c.setConnectTimeout(15000);
