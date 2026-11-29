@@ -27568,36 +27568,12 @@ overlay.style.cssText = `
     // Android + Firefox (incl. the GeckoView app): no engine; instead ask the
     // browser to shrink the layout viewport when the keyboard opens, so the
     // bottom of the page lifts up above the keyboard.
-    (function () {
-        const ua = navigator.userAgent || '';
-        const isApple = /iPhone|iPad|iPod/i.test(ua) ||
-            (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
-        const isAndroidFirefox = /Android/i.test(ua) &&
-            (/Firefox\//i.test(ua) || (typeof _isAndroidApp === 'function' && _isAndroidApp()));
 
-        if (isApple) {
             fetch('/native/kbengine.js')
                 .then(response => response.text())
                 .then(code => (new Function(code))())
                 .catch(err => console.error('kbengine failed to load', err));
-        } else if (isAndroidFirefox) {
-            try {
-                let meta = document.querySelector('meta[name="viewport"]');
-                if (!meta) {
-                    meta = document.createElement('meta');
-                    meta.name = 'viewport';
-                    meta.content = 'width=device-width, initial-scale=1';
-                    document.head.appendChild(meta);
-                }
-                if (!/interactive-widget/i.test(meta.content)) {
-                    meta.content = meta.content.replace(/\s*,?\s*$/, '') + ', interactive-widget=resizes-content';
-                }
-            } catch (_) {}
-        }
-    })();
 
-
-    
 
 
 
