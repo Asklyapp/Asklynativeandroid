@@ -160,7 +160,6 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
         PushTokenStore.init(this);
         fetchPushToken();
-        askNotificationPermission();
         haptics = new Haptics(this);
 
         try {
@@ -589,6 +588,21 @@ public class MainActivity extends Activity implements AppController.Listener {
             if (trusted()) handleBridgeMessage(json);
         }
 
+        /** 'granted' | 'default' | 'denied' for notifications. */
+        @JavascriptInterface
+        public String notifState() { return trusted() ? notifPermissionState() : "denied"; }
+
+        /** Only phones with Google Play services can receive push (FCM). */
+        @JavascriptInterface
+        public boolean hasPlayServices() { return hasGms(); }
+
+        /** Shows the Android notification prompt; the answer comes back as window.__asklyNotifResult(state). */
+        @JavascriptInterface
+        public void requestNotifications() {
+            if (!trusted()) return;
+            runOnUiThread(new Runnable() { public void run() { requestNotificationsForPage(); } });
+        }
+
         @JavascriptInterface
         public String getState() {
             try { return stateJson().toString(); } catch (Exception e) { return "{}"; }
@@ -646,6 +660,8 @@ public class MainActivity extends Activity implements AppController.Listener {
             boolean all = grantResults.length > 0;
             for (int r : grantResults) if (r != PackageManager.PERMISSION_GRANTED) all = false;
             if (all) req.grant(res); else req.deny();
+        } else if (requestCode == REQ_NOTIF) {
+            sendNotifResult();
         } else if (requestCode == REQ_GEO && pendingGeoCallback != null) {
             boolean ok = false;
             for (int r : grantResults) if (r == PackageManager.PERMISSION_GRANTED) ok = true;
@@ -655,17 +671,54 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
     }
 
-    /**
-     * WebView has no Web Notifications API, so the Android 13+ notification prompt (needed for
-     * push messages) is asked by the app itself, once, at launch.
-     */
-    private void askNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+    // ------------------------------------------------------------------
+    // Notifications. WebView has no Web Notifications API, so the web app asks through AsklyBridge
+    // (its own "Enable Notifications?" popup first, then the Android prompt from here).
+    // ------------------------------------------------------------------
+
+    private boolean hasGms() {
+        try {
+            getPackageManager().getPackageInfo("com.google.android.gms", 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException nf) {
+            return false;
         }
     }
 
+    private String notifPermissionState() {
+        if (Build.VERSION.SDK_INT < 33) {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return (nm == null || nm.areNotificationsEnabled()) ? "granted" : "denied";
+        }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return "granted";
+        boolean asked = getSharedPreferences("askly", MODE_PRIVATE).getBoolean("notifAsked", false);
+        // Asked before and Android will no longer show the prompt = the person chose "Don't allow".
+        if (asked && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) return "denied";
+        return "default";
+    }
+
+    private void requestNotificationsForPage() {
+        String state = notifPermissionState();
+        if (Build.VERSION.SDK_INT >= 33 && state.equals("default")) {
+            getSharedPreferences("askly", MODE_PRIVATE).edit().putBoolean("notifAsked", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+        } else {
+            sendNotifResult();
+        }
+    }
+
+    private void sendNotifResult() {
+        final String state = notifPermissionState();
+        if (state.equals("granted")) fetchPushToken();
+        if (webView != null) {
+            webView.post(new Runnable() {
+                public void run() {
+                    if (webView != null) webView.evaluateJavascript(
+                            "window.__asklyNotifResult&&window.__asklyNotifResult('" + state + "')", null);
+                }
+            });
+        }
+    }
 
     /** Asks Firebase for this device's push token and stores it for the web app. */
     private void fetchPushToken() { fetchPushToken(0); }
