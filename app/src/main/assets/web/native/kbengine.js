@@ -503,19 +503,7 @@ const chatMessages = document.getElementById('chatMessages');
 const messageInput = document.getElementById('messageInput');
 const btmchat = document.getElementById('btmchat');
 
-// ── FIREFOX / GECKOVIEW ON ANDROID ────────────────────────────────────────
-// Safari (iOS) keeps the layout still and the engine below pads/lifts things by
-// hand. Firefox on Android works differently: it pans the whole page to reveal
-// the focused field, which is why the entire page used to jump up. Here we ask
-// the browser to RESIZE the layout when the keyboard opens instead
-// (interactive-widget=resizes-content, supported in Firefox 132+). The app
-// container (100dvh) then simply gets shorter: header stays put, the input bar
-// rides up on top of the keyboard, and the messages area shrinks. So on Gecko
-// the manual padding lift below is switched off and we only keep the chat
-// glued to the bottom while the keyboard opens/closes.
-// iOS Safari and Chrome never take this path.
-// Proxy override (?proxy=1 / ?proxy=0 / localStorage askly_proxy). Firefox now uses the same top
-// proxy + lift engine as iOS by default; the old resize-content path only runs with ?proxy=0.
+// Proxy override (?proxy=1 / ?proxy=0 / localStorage askly_proxy).
 const PROXY_FLAG = (() => {
   try { return new URLSearchParams(location.search).get('proxy') || localStorage.getItem('askly_proxy'); } catch (_) { return null; }
 })();
@@ -523,13 +511,6 @@ const PROXY_FLAG = (() => {
 // tells the page how tall it is (content.js sets window.AsklyNativeKB and fires 'askly-native-kb').
 const NATIVE_KB = !!window.AsklyNativeKB;
 let nativeKbPx = 0;   // keyboard height in CSS px as reported by the app
-const IS_GECKO_ANDROID = !NATIVE_KB && /Android/i.test(navigator.userAgent) && /Firefox\//i.test(navigator.userAgent) && PROXY_FLAG === '0';
-if (IS_GECKO_ANDROID) {
-  const vp = document.querySelector('meta[name="viewport"]');
-  if (vp && !/interactive-widget/.test(vp.content)) {
-    vp.setAttribute('content', vp.content + ', interactive-widget=resizes-content');
-  }
-}
 
 // ── FEW-MESSAGES FIX ──────────────────────────────────────────────────────
 // #chatMessages is a flex column. When it only holds a few messages, the
@@ -637,8 +618,8 @@ HTMLElement.prototype.focus = function (opts) {
 // The proxy copies the chat input's keyboard traits so the keyboard is identical.
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-// Android (Chrome AND Firefox) uses the same top proxy as iOS.
-// Override: ?proxy=0 turns it off (Firefox then falls back to resize-content), ?proxy=1 forces it on.
+// Android browsers use the same top proxy as iOS.
+// Override: ?proxy=0 turns it off, ?proxy=1 forces it on.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 const USE_TOP_PROXY = PROXY_FLAG === '0' ? false : PROXY_FLAG === '1' ? true : (IS_IOS || (IS_ANDROID && !NATIVE_KB));
 let proxyEl = null;               // the proxy currently in use (input or textarea)
@@ -1693,7 +1674,6 @@ let liftTimer = null;
 let lastBtmKb = null;
 
 function scheduleMessageLift(delay) {
-  if (IS_GECKO_ANDROID) return;   // layout resizes by itself on Gecko
   clearTimeout(liftTimer);
   liftTimer = setTimeout(() => {
     if (!chatFocused()) return;
@@ -1713,7 +1693,6 @@ function keyboardAlreadyUp() {
 }
 
 function setBtmChatPadding(kbHeight, duration = 0.25) {
-  if (IS_GECKO_ANDROID) return;   // the browser moves the bar by resizing the layout
   // Don't restart the CSS transition if nothing changed.
   if (kbHeight === lastBtmKb) return;
   lastBtmKb = kbHeight;
@@ -1754,8 +1733,66 @@ function resolveLiftContainer(input) {
   return { container, useTranslate: container.classList.contains('oldkl') };
 }
 
+// ── ANDROID APP: MEASURED LIFT ─────────────────────────────────────────────
+// In the Android app the web view is NOT resized: the keyboard just covers the bottom
+// `kbHeight` px of it, and the app tells us that height. The old formula worked it out
+// from the input's position at FOCUS time, but the page moves after that (the app sets
+// --native-nav-bottom to 0 when the keyboard opens, so <body> grows down by the nav bar
+// height; centred / bottom-docked panels move too), so the lift came out too small.
+// Instead we MEASURE: try the padding, read where the field really ends up, and correct
+// until it sits just above the keyboard. Works for any layout (docked, centred, scrolling).
+const NATIVE_LIFT_GAP = 12;   // px of space kept between the field (or its button) and the keyboard
+
+// The primary button right under the field (Continue / Sign In) should stay visible too.
+function nativeKeepVisibleEl(input, container) {
+  try {
+    const ir = input.getBoundingClientRect();
+    for (const b of container.querySelectorAll('button')) {
+      if (!(input.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if (!b.getClientRects().length) continue;
+      const br = b.getBoundingClientRect();
+      if (br.top >= ir.bottom - 1 && br.top - ir.bottom < 220) return b;
+    }
+  } catch (_) {}
+  return input;
+}
+
+function nativeLiftExtra(input, container, basePad, kbHeight) {
+  const keep = nativeKeepVisibleEl(input, container);
+  const target = window.innerHeight - kbHeight - NATIVE_LIFT_GAP;   // lowest allowed bottom edge
+  const prevT = container.style.transition;
+  const prevP = container.style.paddingBottom;
+  const bottomAt = (extra) => {
+    container.style.paddingBottom = (basePad + extra) + 'px';
+    void container.offsetHeight;                                    // force layout
+    return keep.getBoundingClientRect().bottom;
+  };
+  let extra = 0;
+  try {
+    container.style.transition = 'none';
+    const b0 = bottomAt(0);
+    const need = b0 - target;
+    if (need > 0) {
+      const b1 = bottomAt(need);
+      const moved = b0 - b1;                                        // how far `need` px of padding really lifted it
+      extra = moved > 0.5 ? Math.min(need * need / moved, need * 4) : need;
+      if (extra !== need) {
+        const resid = bottomAt(extra) - target;                     // one verify pass
+        if (resid > 1 && moved > 0.5) extra += resid * need / moved;
+      }
+      extra = Math.max(0, Math.min(extra, window.innerHeight));
+    }
+  } catch (_) {
+    extra = 0;
+  } finally {
+    container.style.paddingBottom = prevP;                          // go back, so the CSS transition animates the real change
+    void container.offsetHeight;
+    container.style.transition = prevT;
+  }
+  return extra;
+}
+
 function liftOtherInput(input, kbHeight, rect) {
-  if (IS_GECKO_ANDROID) return;   // browser keeps the focused field visible itself
   const { container, useTranslate } = resolveLiftContainer(input);
   if (!container) return;
 
@@ -1788,6 +1825,8 @@ function liftOtherInput(input, kbHeight, rect) {
     let extra = 0;
     if (liftParentAncestor) {
       extra = kbHeight;
+    } else if (NATIVE_KB) {
+      extra = nativeLiftExtra(input, container, basePad, kbHeight);   // Android app: measured, see above
     } else {
       const spaceBelow = window.innerHeight - r.bottom;
       if (spaceBelow < kbHeight) {
@@ -1892,7 +1931,7 @@ setChatPad(getBasePadding());
 let kbWatchTimer = null;
 let kbWatchLast = -1;
 function startKbWatch() {
-  if (IS_GECKO_ANDROID || NATIVE_KB || kbWatchTimer) return;
+  if (NATIVE_KB || kbWatchTimer) return;
   kbWatchTimer = setInterval(() => {
     if (!chatFocused()) { stopKbWatch(); return; }
     if (skbActive() || !window.visualViewport) return;
@@ -2600,25 +2639,6 @@ document.addEventListener('touchmove', (e) => {
   }
   e.preventDefault();
 }, { passive: false });
-
-// ── 8b. Gecko: keep the chat pinned to the newest message while resizing ───
-// When the keyboard opens/closes, the messages area gets shorter/taller. If the
-// user was at the bottom, stay at the bottom for the whole keyboard animation.
-if (IS_GECKO_ANDROID) {
-  let pinTimer = null;
-  const pinToBottom = () => {
-    if (isAtBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
-  };
-  const onLayoutResize = () => {
-    if (!isAtBottom) return;
-    pinToBottom();
-    requestAnimationFrame(() => { pinToBottom(); requestAnimationFrame(pinToBottom); });
-    clearTimeout(pinTimer);
-    pinTimer = setTimeout(pinToBottom, 300);   // after the keyboard animation settles
-  };
-  window.addEventListener('resize', onLayoutResize);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', onLayoutResize);
-}
 
 // ── 9. Fix visualViewport scroll offset ───────────────────────────────────
 // (No position:fixed anywhere in this file. The CSS lock above leaves the document

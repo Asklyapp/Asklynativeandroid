@@ -27565,9 +27565,6 @@ overlay.style.cssText = `
     // ── Keyboard handling per platform ──────────────────────────────────────
     // Apple devices ONLY (iPhone / iPad / iPod, incl. iPadOS posing as a Mac):
     // load the native keyboard engine. Android (browser or app) never loads it.
-    // Android + Firefox (incl. the GeckoView app): no engine; instead ask the
-    // browser to shrink the layout viewport when the keyboard opens, so the
-    // bottom of the page lifts up above the keyboard.
 
             fetch('/native/kbengine.js')
                 .then(response => response.text())
