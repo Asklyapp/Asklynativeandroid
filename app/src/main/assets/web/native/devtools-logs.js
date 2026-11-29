@@ -52,7 +52,12 @@
       navBottomVar: (cs.getPropertyValue('--native-nav-bottom') || '').trim() || '(not set)',
       viewport: innerWidth + 'x' + innerHeight + ' @' + devicePixelRatio + 'x',
       screen: screen.width + 'x' + screen.height,
-      online: navigator.onLine
+      online: navigator.onLine,
+      nativeKB: !!window.AsklyNativeKB,
+      kbEngineLoaded: typeof window._setInputGrowExtra === 'function',
+      kbHeightVar: (cs.getPropertyValue('--native-kb-h') || '').trim() || '(none yet)',
+      notifSupported: typeof _notifSupported === 'function' ? _notifSupported() : '?',
+      notifPermission: typeof _notifPermission === 'function' ? _notifPermission() : '?'
     };
     return o;
   }
@@ -110,6 +115,11 @@
     ['all', 'warn', 'error'].forEach(function (f) {
       bar.appendChild(btn(f, function () { filter = f; build_bar(); render(); }, filter === f));
     });
+    bar.appendChild(btn('Wrapper: ' + (document.documentElement.classList.contains('native-app') ? 'on' : 'off'), function () {
+      var on = document.documentElement.classList.toggle('native-app');
+      add('info', ['[devtools] nav-bar wrapper turned ' + (on ? 'ON' : 'OFF')]);
+      build_bar(); render();
+    }));
     bar.appendChild(btn('Copy', copy));
     bar.appendChild(btn('Clear', function () { logs.length = 0; render(); }));
     bar.appendChild(btn('Close', hide));

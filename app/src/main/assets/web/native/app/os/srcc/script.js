@@ -27850,6 +27850,9 @@ async function promptForNotifications() {
 // _handleNotifFlag() prompts (once per session) only when it is 'N'.
 let _notifPromptedThisSession = false;
 function _handleNotifFlag(n) {
+    // Android app: the account may already say 'Y' (enabled on another device / an older install) while THIS
+    // phone has never granted permission. Treat that like 'N' so the same web popup is shown here.
+    if (n === 'Y' && _isAndroidApp() && _notifSupported() && _notifPermission() === 'default') n = 'N';
     if (n === 'Y') syncAndroidPushToken();  // Android app only; no-op everywhere else
     if (n !== 'N') return;                 // 'Y' (or missing) → never prompt
     if (_notifPromptedThisSession) return; // don't nag again after "Not Now"
@@ -34351,3 +34354,11 @@ document.addEventListener('contextmenu', (e) => {
         loadDevLogs();
     }, true);
 })();
+
+
+// Android app: while the keyboard is open the nav-bar wrapper (see style.css, "ANDROID APP") steps aside,
+// so the page has exactly the geometry the keyboard engine was built for. The app reports nav-bottom = 0
+// then anyway, so nothing visibly moves.
+window.addEventListener('askly-native-kb', (e) => {
+    document.documentElement.classList.toggle('native-kb-open', !!(e.detail && e.detail.height > 0));
+});
