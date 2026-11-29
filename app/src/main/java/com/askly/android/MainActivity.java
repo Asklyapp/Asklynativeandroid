@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -106,6 +107,8 @@ public class MainActivity extends Activity implements AppController.Listener {
 
     private AppController controller;
     private AppUpdater updater;
+    private BlockScreen blockScreen;
+    private boolean blocked = false;      // update-required or WebView-help screen is showing: no web view
     private Haptics haptics;
 
     private int statusColor = Color.BLACK;
@@ -145,6 +148,16 @@ public class MainActivity extends Activity implements AppController.Listener {
         applyBars(statusColor, navColor, null, null, false);
 
         AssetStore.init(this);
+        updater = new AppUpdater(this, new AppUpdater.Listener() {
+            public void onUpdateRequired(String version, String notes) { showUpdateRequired(version); }
+        });
+        // A newer release was already seen on an earlier launch and we are still the old version:
+        // block right away (no web view, no JavaScript), and re-check GitHub in the background.
+        if (updater.knownUpdateRequired()) {
+            showUpdateRequired(updater.requiredVersion());
+            updater.check(true);
+            return;
+        }
         PushTokenStore.init(this);
         fetchPushToken();
         askNotificationPermission();
@@ -163,23 +176,22 @@ public class MainActivity extends Activity implements AppController.Listener {
             configureWebView();
         } catch (Throwable t) {
             Log.e(TAG, "WebView unavailable", t);
-            showFatal("Android System WebView is missing or disabled. Update or enable \"Android System WebView\" in the Play Store.");
+            showWebViewHelp(true, 0);
             return;
         }
 
         // OPFS with synchronous access handles (SQLite WASM) needs Chromium 102+.
-        // Android 9+ phones can update the WebView from the Play Store.
+        // The WebView's package version is NOT the Chromium version on some phones (Huawei says
+        // 14.x / 15.x), so read the real Chromium number from the user-agent ("Chrome/99.0...").
         try {
-            android.content.pm.PackageInfo wv = WebViewCompat.getCurrentWebViewPackage(this);
-            int major = 0;
-            if (wv != null && wv.versionName != null) {
-                Matcher mm = Pattern.compile("^(\\d+)").matcher(wv.versionName);
-                if (mm.find()) major = Integer.parseInt(mm.group(1));
+            int chromium = 0;
+            if (webView != null) {
+                Matcher mm = Pattern.compile("Chrome/(\\d+)").matcher(webView.getSettings().getUserAgentString());
+                if (mm.find()) chromium = Integer.parseInt(mm.group(1));
             }
-            Log.i(TAG, "WebView " + (wv == null ? "?" : wv.packageName + " " + wv.versionName));
-            if (major > 0 && major < 102) {
-                showFatal("Your Android System WebView is too old (" + wv.versionName
-                        + "). Update \"Android System WebView\" (and Chrome) in the Play Store, then reopen Askly.");
+            Log.i(TAG, "WebView Chromium " + chromium);
+            if (chromium > 0 && chromium < AppConfig.MIN_CHROMIUM) {
+                showWebViewHelp(false, chromium);
                 return;
             }
         } catch (Throwable ignored) {
@@ -188,7 +200,6 @@ public class MainActivity extends Activity implements AppController.Listener {
         controller = new AppController(this);
         controller.startUpOrSync();
 
-        updater = new AppUpdater(this);
         updater.check(true);
     }
 
@@ -603,6 +614,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     private void recoverWebView() {
         runOnUiThread(new Runnable() {
             public void run() {
+                if (blocked || webView == null) return;
                 try {
                     int idx = content.indexOfChild(webView);
                     content.removeView(webView);
@@ -1130,6 +1142,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         insBottom = (fullscreen || nativeSpacer) ? 0 : Math.round(navBottom / density);
         currentKbDp = Math.round(covered / density);
         sendKeyboardHeight(currentKbDp);
+        if (blockScreen != null) blockScreen.setInsetsDp(insTop, insBottom);
     }
 
     /**
@@ -1275,6 +1288,113 @@ public class MainActivity extends Activity implements AppController.Listener {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
+    }
+
+
+    // ------------------------------------------------------------------
+    // Blocking screens (no web view, no JavaScript)
+    // ------------------------------------------------------------------
+
+    /** Stops every page and JavaScript task and throws the web view away. */
+    private void killWebView() {
+        blocked = true;
+        pageLoaded = false;
+        if (webView == null) return;
+        try {
+            webView.stopLoading();
+            webView.loadUrl("about:blank");
+            webView.onPause();
+            webView.pauseTimers();
+            ViewGroup p = (ViewGroup) webView.getParent();
+            if (p != null) p.removeView(webView);
+            webView.removeAllViews();
+            webView.destroy();
+        } catch (Exception ignored) {
+        }
+        webView = null;
+    }
+
+    private void showBlock(BlockScreen s) {
+        if (blockScreen != null) root.removeView(blockScreen);
+        blockScreen = s;
+        s.setInsetsDp(insTop, insBottom);
+        if (overlay != null) overlay.setVisibility(View.GONE);
+        root.addView(s, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        applyBars(Color.BLACK, Color.BLACK, null, null, false);
+    }
+
+    /** "Askly is out of date": full screen, the only button installs the new release. */
+    private void showUpdateRequired(String version) {
+        killWebView();
+        String body = "A new version of Askly" + (version == null || version.isEmpty() ? "" : " (" + version + ")")
+                + " is out. You need to update to keep using the app.";
+        showBlock(new BlockScreen(this, "Askly is out of date", body)
+                .addButton("Update", true, new Runnable() {
+                    public void run() { if (updater != null) updater.install(); }
+                }));
+    }
+
+    private void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            toast("Couldn't open the link");
+        }
+    }
+
+    private void openPlayStoreWebView() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.WEBVIEW_PLAY_MARKET)));
+        } catch (Exception e) {
+            openLink(AppConfig.WEBVIEW_PLAY_WEB);
+        }
+    }
+
+    /**
+     * The phone's WebView is missing / too old for Askly. Detect which WebView the phone really uses
+     * and offer the matching way to update it: Huawei WebView for Huawei, a system update for Amazon
+     * Fire, and the Play Store or Uptodown for everyone else (some phones have no Google services).
+     */
+    private void showWebViewHelp(boolean missing, int chromium) {
+        killWebView();
+        String pkg = "";
+        try {
+            PackageInfo wv = WebViewCompat.getCurrentWebViewPackage(this);
+            if (wv != null && wv.packageName != null) pkg = wv.packageName;
+        } catch (Throwable ignored) {
+        }
+        String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase();
+        boolean huawei = pkg.equals("com.huawei.webview") || maker.equals("huawei");
+        boolean amazon = pkg.startsWith("com.amazon.webview") || maker.equals("amazon");
+
+        String detail = missing ? "Your phone's WebView is missing or turned off."
+                : "Your phone's WebView is too old (Chromium " + chromium + "; Askly needs " + AppConfig.MIN_CHROMIUM + " or newer).";
+        BlockScreen s;
+        if (huawei) {
+            s = new BlockScreen(this, "Your WebView needs an update",
+                    detail + "\n\nOn Huawei phones, updating Huawei WebView fixes this.")
+                    .addButton("Update Huawei WebView", true, new Runnable() {
+                        public void run() { openLink(AppConfig.HUAWEI_WEBVIEW_UPTODOWN); }
+                    });
+        } else if (amazon) {
+            s = new BlockScreen(this, "Your WebView needs an update",
+                    detail + "\n\nOn Fire tablets the WebView updates with the system. Open Settings → Device Options → System Updates and install any update, then come back.");
+        } else {
+            s = new BlockScreen(this, "Your WebView needs an update",
+                    detail + "\n\nUpdate \"Android System WebView\" (and Chrome), then open Askly again.")
+                    .addButton("Update on Google Play", true, new Runnable() {
+                        public void run() { openPlayStoreWebView(); }
+                    })
+                    .addButton("Download from Uptodown", false, new Runnable() {
+                        public void run() { openLink(AppConfig.WEBVIEW_UPTODOWN); }
+                    })
+                    .addNote("No Google Play on your phone? Use the Uptodown button.");
+        }
+        s.addButton("I've updated it — try again", false, new Runnable() {
+            public void run() { recreate(); }
+        });
+        showBlock(s);
     }
 
     private void showFatal(String msg) {

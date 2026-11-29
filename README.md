@@ -90,3 +90,15 @@ The whole web app ships inside the APK (`app/src/main/assets/web/`, same paths a
 - To refresh the base version, replace the files in `assets/web/` (keep the paths identical to the server's).
 - The server must serve the same `kbengine.js` you bundle, otherwise the background check replaces it with the
   server's copy.
+
+
+## Releases and forced updates
+- The version lives in ONE place: `app/src/main/assets/web/native/app/os/srcc/version.json` -> `"version"`.
+- On every push the workflow reads it, builds the APK and publishes release `v<version>`
+  (same version pushed again = that release is replaced). Android's own `versionCode` is the run number.
+- On launch (and when returning to the app, at most every 30 min) the app asks GitHub for the latest release.
+  If its version is higher than the bundled `version.json`, the web view is destroyed and a full-screen
+  "Askly is out of date" page with an Update button is shown. If GitHub can't be reached the app just runs.
+- To force everyone to update: bump `"version"` and push.
+- Phones whose WebView is too old (Chromium < 102) get a help page: Huawei WebView on Uptodown for Huawei,
+  a system-update note for Amazon Fire, Google Play + Uptodown for everyone else.

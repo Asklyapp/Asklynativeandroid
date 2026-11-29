@@ -38,16 +38,25 @@ import java.util.regex.Pattern;
  * Checks GitHub for a newer release of the app (public repo, no token needed), offers it, downloads
  * the APK while the app stays open, and hands it to Android's installer.
  *
- * A release counts as newer when its tag ends in a number ("build-57") that is bigger than the
- * installed versionCode. The workflow sets versionCode = run number, so the two always line up.
+ * A release counts as newer when its tag (for example "v5.0.9") is a higher version than the one in
+ * the version.json bundled inside the installed app. The workflow writes the tag straight from that
+ * same version.json, so you only ever edit the number in one place.
+ *
+ * When a newer release exists the activity is told through Listener.onUpdateRequired(): it kills the
+ * web view and shows the blocking "Askly is out of date" screen, whose button calls install().
  */
 final class AppUpdater {
 
     private static final String ACTION = "com.askly.android.INSTALL_RESULT";
     private static final long RECHECK_MS = 30L * 60L * 1000L;
 
+    private static final String VERSION_JSON = "/native/app/os/srcc/version.json";
+    private static final String PREF_REQUIRED = "requiredVersion";
+
+    interface Listener { void onUpdateRequired(String version, String notes); }
+
     private static final class Release {
-        int code; String tag; String notes; String url; long size;
+        String version; String tag; String notes; String url; long size;
     }
 
     private final Activity act;
@@ -62,7 +71,57 @@ final class AppUpdater {
     private TextView status;
     private BroadcastReceiver receiver;
 
-    AppUpdater(Activity act) { this.act = act; }
+    private final Listener listener;
+    private final android.content.SharedPreferences prefs;
+
+    AppUpdater(Activity act, Listener listener) {
+        this.act = act;
+        this.listener = listener;
+        this.prefs = act.getSharedPreferences("askly", Context.MODE_PRIVATE);
+    }
+
+    /** Version of the app that is installed = the version.json bundled inside this APK. */
+    String installedVersion() {
+        try {
+            byte[] d = AssetStore.get().data(VERSION_JSON);
+            if (d == null) return null;
+            return new JSONObject(new String(d, StandardCharsets.UTF_8)).optString("version", null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Runs before the app starts: a newer release was seen on an earlier launch and this install is
+     * still older, so block immediately instead of waiting for the network.
+     */
+    boolean knownUpdateRequired() {
+        String saved = prefs.getString(PREF_REQUIRED, null);
+        String mine = installedVersion();
+        return saved != null && mine != null && compare(saved, mine) > 0;
+    }
+
+    String requiredVersion() { return prefs.getString(PREF_REQUIRED, ""); }
+
+    /** Numeric dotted compare: "5.0.10" > "5.0.9". Missing parts count as 0. */
+    static int compare(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? num(x[i]) : 0, q = i < y.length ? num(y[i]) : 0;
+            if (p != q) return p < q ? -1 : 1;
+        }
+        return 0;
+    }
+
+    private static int num(String s) {
+        try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; }
+    }
+
+    /** The "Update" button on the blocking screen. */
+    void install() {
+        if (pending != null) { onDownloadTapped(pending); return; }
+        check(true, true);   // release details not loaded yet (offline start): fetch them, then offer
+    }
 
     private boolean enabled() {
         return AppConfig.GITHUB_REPO != null && AppConfig.GITHUB_REPO.contains("/")
@@ -71,7 +130,9 @@ final class AppUpdater {
 
     // ------------------------------------------------------------------ check
 
-    void check(boolean force) {
+    void check(boolean force) { check(force, false); }
+
+    private void check(boolean force, final boolean userAsked) {
         if (!enabled() || checking || downloading) return;
         if (!force && System.currentTimeMillis() - lastCheck < RECHECK_MS) return;
         checking = true;
@@ -84,9 +145,16 @@ final class AppUpdater {
                     public void run() {
                         checking = false;
                         lastCheck = System.currentTimeMillis();
-                        if (rel != null && rel.code > installedCode() && !act.isFinishing()) {
-                            pending = rel;
-                            showOffer(rel);
+                        if (rel != null && !act.isFinishing()) {
+                            String mine = installedVersion();
+                            if (mine != null && compare(rel.version, mine) > 0) {
+                                pending = rel;
+                                prefs.edit().putString(PREF_REQUIRED, rel.version).apply();
+                                listener.onUpdateRequired(rel.version, rel.notes);
+                                if (userAsked) onDownloadTapped(rel);
+                            } else if (mine != null) {
+                                prefs.edit().remove(PREF_REQUIRED).apply();
+                            }
                         }
                     }
                 });
@@ -104,15 +172,6 @@ final class AppUpdater {
         check(false);
     }
 
-    @SuppressWarnings("deprecation")
-    private int installedCode() {
-        try {
-            return act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionCode;
-        } catch (Exception e) {
-            return Integer.MAX_VALUE;   // can't tell: never offer
-        }
-    }
-
     private Release fetchLatest() throws Exception {
         URL url = new URL("https://api.github.com/repos/" + AppConfig.GITHUB_REPO + "/releases/latest");
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
@@ -126,9 +185,10 @@ final class AppUpdater {
             JSONObject o = new JSONObject(new String(body, StandardCharsets.UTF_8));
             Release r = new Release();
             r.tag = o.optString("tag_name", "");
-            Matcher m = Pattern.compile("(\\d+)\\s*$").matcher(r.tag);
+            // Only real version tags count ("v5.0.9" / "5.0.9"). Old "build-57" tags are ignored.
+            Matcher m = Pattern.compile("^[vV]?(\\d+(?:\\.\\d+)+)$").matcher(r.tag.trim());
             if (!m.find()) return null;
-            r.code = Integer.parseInt(m.group(1));
+            r.version = m.group(1);
             r.notes = o.optString("body", "").trim();
             JSONArray assets = o.optJSONArray("assets");
             if (assets == null) return null;
@@ -147,20 +207,6 @@ final class AppUpdater {
     }
 
     // ------------------------------------------------------------------ UI
-
-    private void showOffer(final Release r) {
-        dismiss();
-        String msg = "A new version of Askly is available (update " + r.code + ").";
-        if (!r.notes.isEmpty()) msg += "\n\n" + (r.notes.length() > 500 ? r.notes.substring(0, 500) + "…" : r.notes);
-        dialog = new AlertDialog.Builder(act)
-                .setTitle("Update available")
-                .setMessage(msg)
-                .setPositiveButton("Download", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { onDownloadTapped(r); }
-                })
-                .setNegativeButton("Later", null)
-                .show();
-    }
 
     private void onDownloadTapped(final Release r) {
         if (!canInstall()) {

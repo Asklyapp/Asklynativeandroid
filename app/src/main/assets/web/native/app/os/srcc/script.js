@@ -27563,8 +27563,8 @@ overlay.style.cssText = `
 
 
     // ── Keyboard handling per platform ──────────────────────────────────────
-    // Apple devices (iPhone / iPad / iPod, incl. iPadOS posing as a Mac):
-    // load the native keyboard engine. Nobody else downloads it.
+    // Apple devices ONLY (iPhone / iPad / iPod, incl. iPadOS posing as a Mac):
+    // load the native keyboard engine. Android (browser or app) never loads it.
     // Android + Firefox (incl. the GeckoView app): no engine; instead ask the
     // browser to shrink the layout viewport when the keyboard opens, so the
     // bottom of the page lifts up above the keyboard.
@@ -27572,12 +27572,10 @@ overlay.style.cssText = `
         const ua = navigator.userAgent || '';
         const isApple = /iPhone|iPad|iPod/i.test(ua) ||
             (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
-        // Android app (GeckoView): keyboard height comes from the app, kbengine lifts the input.
-        const isNativeKbApp = !!window.AsklyNativeKB;
         const isAndroidFirefox = /Android/i.test(ua) &&
             (/Firefox\//i.test(ua) || (typeof _isAndroidApp === 'function' && _isAndroidApp()));
 
-        if (isApple || isNativeKbApp) {
+        if (isApple) {
             fetch('/native/kbengine.js')
                 .then(response => response.text())
                 .then(code => (new Function(code))())
@@ -34283,4 +34281,13 @@ document.addEventListener('contextmenu', (e) => {
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
     else attach();
+})();
+
+
+// Android app: if the native bridge showed up after the head script ran, flag it now.
+(function () {
+    const flag = () => { try { if (typeof _isAndroidApp === 'function' && _isAndroidApp()) document.documentElement.classList.add('native-app'); } catch (_) {} };
+    flag();
+    document.addEventListener('DOMContentLoaded', flag);
+    window.addEventListener('load', flag);
 })();

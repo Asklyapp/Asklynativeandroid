@@ -545,7 +545,7 @@ body {
     display: flex;
     flex-direction: column;
     margin: 0;
-    min-height: 100vh;
+    min-height: var(--app-vh, 100vh);
     background: #121212;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -554,8 +554,8 @@ body {
 
 .screen {
     display: none;
-    min-height: 100vh;
-    min-height: 100vh;
+    min-height: var(--app-vh, 100vh);
+    min-height: var(--app-vh, 100vh);
     width: 100%;
     height: 100%;
     overflow: hidden;
@@ -1440,7 +1440,7 @@ body.light-mode .ios-title{
 
 .app-container {
     display: flex;
-    height: 100vh;
+    height: var(--app-vh, 100vh);
     width: 100%;
     margin: 0;
     position: relative;
@@ -2527,7 +2527,7 @@ padding-bottom: calc(50px + env(safe-area-inset-bottom));
     right: 0;
     bottom: 0;
     padding-bottom: calc(50px + env(safe-area-inset-bottom));
-    height: 100vh !important;
+    height: var(--app-vh, 100vh) !important;
     flex: 1;
     overflow-y: auto;
     background: none !important;
@@ -8793,7 +8793,7 @@ background: linear-gradient(
         .sv-feed-card {
             position: relative;
             width: 100%;
-            height: 100vh;
+            height: var(--app-vh, 100vh);
             scroll-snap-align: start;
             scroll-snap-stop: always;
             overflow: hidden;
@@ -9497,7 +9497,7 @@ body.light-mode .msg-sender-name{
 
   #sk-app-screen {
     width: calc(100% - 40px); max-width: 340px;
-    max-height: calc(100vh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(var(--app-vh, 100vh) - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     padding: 28px 20px calc(24px + env(safe-area-inset-bottom));
@@ -11810,7 +11810,7 @@ body.light-mode .mentioned-card { background: #fff; color: #000; }
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     max-height: 300px;                              /* fallback */
-    max-height: max(180px, calc(100vh - 470px));
+    max-height: max(180px, calc(var(--app-vh, 100vh) - 470px));
     padding-bottom: 8px;
 }
 .interest-cat {
@@ -12274,7 +12274,7 @@ body.light-mode .custom-alert-check { color: rgba(0, 0, 0, 0.7); }
 }
 .gal-track::-webkit-scrollbar { display: none; }
 .gal-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; padding: 0 4px; }
-.gal-card { width: 100%; max-width: min(360px, calc(100vh - 360px)); margin: 0 auto; }
+.gal-card { width: 100%; max-width: min(360px, calc(var(--app-vh, 100vh) - 360px)); margin: 0 auto; }
 
 .gal-img {
     position: relative;
@@ -12705,7 +12705,7 @@ html.is-duo-folded #duoRail {
     position: fixed;
     top: 0; bottom: 0;
     left: 100%;                      /* directly right of the (shifted) app */
-    min-height: 100vh;
+    min-height: var(--app-vh, 100vh);
     width: var(--duo-rail-w);
     z-index: 2147483000;
     display: flex;
@@ -13165,7 +13165,7 @@ body.light-mode .msg-sticker-btn { color: rgba(60, 60, 67, 0.6); }
 }
 .stk-sheet.stk-open { transform: none; }
 /* Search tapped: the sheet goes full screen. */
-.stk-sheet.stk-full { height: 100vh; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+.stk-sheet.stk-full { height: var(--app-vh, 100vh); border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
 
 body.light-mode .stk-sheet {
     background: rgba(242, 242, 247, 0.97);
@@ -13712,35 +13712,34 @@ body.light-mode #finderScreen { --f-bg: #fff; --f-field: #efefef; --f-text: #000
 
 /* ═══ ANDROID APP: BOTTOM SPACER ═══
    The app runs full screen under the system navigation bar and reports its height as
-   --native-nav-bottom (0px outside the app, and 0px while the keyboard is open). */
-.app-container { height: calc(100vh - var(--native-nav-bottom, 0px)); }
-.screen { min-height: calc(100vh - var(--native-nav-bottom, 0px)); }
+   --native-nav-bottom (0px outside the app, and 0px while the keyboard is open).
 
+   One wrapper does the whole job: <body> itself is shrunk to end exactly above the nav bar.
+   Because body carries a transform, every position:fixed element inside it (chat panel,
+   modals, sheets, editors, gallery screens, the + buttons…) measures itself against the body,
+   not the raw screen, so "bottom: 0" now means "just above the nav buttons" everywhere,
+   with no per-screen safe-area code. The strip under the body is plain html background. */
+:root, body { --app-vh: calc(100vh - var(--native-nav-bottom, 0px)); }
 
-/* ═══ ANDROID APP ONLY (html.android-app) — iOS and normal browsers never match ═══
-   --native-nav-bottom = height of the system navigation bar, supplied by the app. */
-
-/* Nothing may scroll the document itself (iOS already has this lock in kbengine.js). */
-html.android-app,
-html.android-app body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-
-/* Chat is position:fixed to the very bottom of the screen, so it sat under the nav bar:
-   stop it above the nav bar. The message input is inside it, so it lifts with it. */
-html.android-app .chat-panel { bottom: var(--native-nav-bottom, 0px) !important; height: auto !important; }
-
-/* Flat old-iOS tab bar, solid black / white so it merges with the system nav bar. */
-html.android-app .tab-bar {
-    left: 0; right: 0;
-    bottom: var(--native-nav-bottom, 0px) !important;
-    border-radius: 0;
-    box-shadow: none;
-    background: #000;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border-top: 0.5px solid rgba(255,255,255,0.14);
-    padding-bottom: 0;
+html.native-app { background: #000 !important; }
+html.native-app:has(body.light-mode) { background: #fff !important; }
+html.native-app body {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    bottom: var(--native-nav-bottom, 0px);
+    width: auto;
+    height: auto;
+    min-height: 0;
+    transform: translateZ(0);
 }
-html.android-app body.light-mode .tab-bar {
-    background: #fff;
-    border-top-color: rgba(0,0,0,0.14);
+.app-container { height: var(--app-vh); }
+.screen { min-height: var(--app-vh); }
+
+/* Other people's profiles: a little extra room at the very bottom so the page can scroll
+   a touch past the last row. */
+#profileViewScreen .modal-body::after {
+    content: '';
+    display: block;
+    flex: none;
+    height: 48px;
 }

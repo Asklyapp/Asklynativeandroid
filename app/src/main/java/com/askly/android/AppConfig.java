@@ -2,8 +2,10 @@ package com.askly.android;
 
 /**
  * App settings. The app is FULLY OFFLINE: it only ever serves the files inside
- * app/src/main/assets/web/ (your website folder). Nothing is downloaded or updated from a server.
- * To ship a new version: replace the contents of assets/web/, bump versionCode, build.
+ * app/src/main/assets/web/ (your website folder). Nothing is downloaded into the web view.
+ * To ship a new version: replace the contents of assets/web/, bump "version" in
+ * assets/web/native/app/os/srcc/version.json, push. The workflow builds the APK and publishes it as
+ * release "v<version>"; older installs then see the blocking "Askly is out of date" screen.
  */
 final class AppConfig {
     private AppConfig() {}
@@ -27,10 +29,20 @@ final class AppConfig {
 
     /**
      * GitHub repo that publishes the APK releases, as "owner/repo" (must be PUBLIC).
-     * On every launch the app asks GitHub for the latest release and offers to download it.
+     * On every launch the app asks GitHub for the latest release; if its version is higher than the
+     * bundled version.json, the app stops and shows the full-screen update page.
      * Leave as "OWNER/REPO" to switch the update check off.
      */
-    static final String GITHUB_REPO = "OWNER/REPO";
+    static final String GITHUB_REPO = "Asklyapp/Asklynativeandroid";
+
+    /** Help links for phones whose WebView is too old (shown as buttons, never as raw links). */
+    static final String WEBVIEW_PLAY_MARKET = "market://details?id=com.google.android.webview";
+    static final String WEBVIEW_PLAY_WEB = "https://play.google.com/store/apps/details?id=com.google.android.webview";
+    static final String WEBVIEW_UPTODOWN = "https://android-system-webview.en.uptodown.com/android";
+    static final String HUAWEI_WEBVIEW_UPTODOWN = "https://huawei-webview.en.uptodown.com/android";
+
+    /** Oldest Chromium that can run the app (OPFS with synchronous access handles). */
+    static final int MIN_CHROMIUM = 102;
 
     /**
      * Files are served to the web view from a tiny server that only listens on this device

@@ -11,9 +11,10 @@ android {
         applicationId 'com.askly.android'
         minSdk 26
         targetSdk 35
-        // The workflow passes the run number: release tag "build-N" == versionCode N.
+        // versionCode (the number Android uses to allow an install over an older one) = the workflow
+        // run number. versionName = "version" from version.json, passed in by the workflow.
         versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '2')
-        versionName "1.${System.getenv('VERSION_CODE') ?: '1'}"
+        versionName System.getenv('VERSION_NAME') ?: "1.${System.getenv('VERSION_CODE') ?: '1'}"
 
     }
 
