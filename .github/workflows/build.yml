@@ -69,8 +69,9 @@ jobs:
             echo "Build #${{ github.run_number }}."
           } > notes.md
 
-      # BETA (and public): every build is released in THIS repo (Asklynativeandroid), which is what beta apps check.
+      # BETA only: the APK is released in THIS repo (Asklynativeandroid), which is what beta apps check.
       - name: Publish APK to this repo (beta)
+        if: env.RELEASE_TYPE != 'public'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -86,7 +87,7 @@ jobs:
             --notes-file notes.md \
             --latest
 
-      # PUBLIC only: ONLY the APK (no source code) goes to the public Asklyapk repo.
+      # PUBLIC only: ONLY the APK (no source code) goes to the public Asklyapk repo, and NOT to this repo.
       - name: Publish APK to the public repo
         if: env.RELEASE_TYPE == 'public'
         env:
@@ -100,7 +101,10 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release delete "$TAG" --cleanup-tag --yes
           fi
-          gh release create "$TAG" "Askly-${TAG}.apk" \
+          # Also attach the same APK under a fixed name, so the website's download button can use
+          # https://github.com/Asklyapp/Asklyapk/releases/latest/download/Askly.apk
+          cp "Askly-${TAG}.apk" Askly.apk
+          gh release create "$TAG" "Askly-${TAG}.apk" Askly.apk \
             --title "Askly ${VERSION}" \
             --notes-file notes.md \
             --latest

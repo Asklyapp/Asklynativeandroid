@@ -13735,6 +13735,34 @@ html.native-app body {
 .app-container { height: var(--app-vh); }
 .screen { min-height: var(--app-vh); }
 
+/* ═══ ANDROID APP: CLASSIC EDGE-TO-EDGE TAB BAR ═══
+   Inside the native wrapper the floating pill becomes the old pre-Liquid-Glass iOS bar:
+   a flat rectangle from edge to edge, sitting directly on the system-button strip.
+   It is solid #000 (dark) / #fff (light) — the exact colour of the strip under <body>
+   (html.native-app above) — so bar + nav buttons read as one surface.
+   Not applied to the folded-duo side rail (vertical pill), which keeps its own styling. */
+html.native-app:not(.is-duo-folded) .tab-bar {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    border-radius: 0;
+    box-shadow: none;
+    background: #000;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+html.native-app:not(.is-duo-folded):has(body.light-mode) .tab-bar {
+    background: #fff;
+    border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+/* Sort popover was positioned for the inset pill (20px side gaps, 20px above the bottom):
+   the bar is now full width and sits at the bottom. */
+html.native-app:not(.is-duo-folded) #xf-items {
+    left: 30%;
+    bottom: calc(52px + 12px);
+}
+
 /* Other people's profiles: a little extra room at the very bottom so the page can scroll
    a touch past the last row. */
 #profileViewScreen .modal-body::after {

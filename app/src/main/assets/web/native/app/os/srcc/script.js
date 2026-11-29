@@ -18328,7 +18328,7 @@ async function scrollToRepliedMessage(messageId, replyEl) {
     const OPEN_MS = 420, CLOSE_MS = 360;
     const TOP_MIN = 80;      // keep clear of the chat header
     const BOTTOM_MIN = 60;   // keep clear of the bottom edge / input bar
-    const PEEK_GAP = -90;     // space between the original and the reply bubble (the line lives here)
+    const PEEK_GAP = 10;     // space between the original and the reply bubble (the line lives here)
 
     const stripIds = (node) => {
         node.removeAttribute('id');
