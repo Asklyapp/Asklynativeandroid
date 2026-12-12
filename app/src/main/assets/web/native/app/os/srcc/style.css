@@ -29,8 +29,7 @@
     width: 100%;
     height: 100%;
 }
-.question-avatar span, .chat-avatar span, .friend-story-avatar-initials, .msg-avatar-initials,
-.mention-avatar-initials, .thread-member-avatar, .settings-hero-avatar span, .profile-avatar-large span {
+.question-avatar span, .chat-avatar span, .thread-member-avatar, .settings-hero-avatar span, .profile-avatar-large span {
     display: flex; align-items: center; justify-content: center;
 }
 
@@ -1824,20 +1823,6 @@ body.light-mode .tab-item { color: #86868b; }
     object-fit: cover;
 }
 
-.tab-icon-avatar #headerProfilePicInitials {
-    width: 20.8px;
-    height: 20.8px;
-    border-radius: 50%;
-    background: var(--blank-avatar-bg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    font-weight: 700;
-    color: #fff;
-    overflow: hidden;
-}
-
 /* ── Sort popover — a fully separate floating element (not a descendant of
    #xfilter or .tab-bar), toggled via body.sort-open so it stays completely
    detached from the tab bar's DOM/stacking while visually sitting just
@@ -2374,7 +2359,6 @@ background: var(--blank-avatar-bg);
     color: white;
     font-size: 16px;
     font-weight: 600;
-    border: 1.0px solid rgba(255, 255, 255, 0.5);
     cursor: pointer;
 }
 
@@ -2406,12 +2390,6 @@ background: var(--blank-avatar-bg);
     
     
 }
-
-#chatAvatarInitials{
-    
-    color: white !important;
-}
-
 
 .chat-user-info {
     text-align: left;
@@ -3952,7 +3930,6 @@ body.light-mode .text-style-revert-btn {
          -webkit-backdrop-filter: blur(20px) saturate(var(--saturation)) !important;
          border: 1.0px solid rgba(255, 255, 255, 0.2);
          
-         border-radius: 23px;
     
 
 }
@@ -3984,6 +3961,30 @@ body.light-mode .profile-gallery-wrap{
     overflow: hidden;
     text-align: left;
 }
+
+/* Someone's bio: real Enter presses / blank lines are kept, long words wrap; JS cuts it at 2 lines */
+.profile-bio-text.bio-inline {
+    display: block;
+    -webkit-line-clamp: unset;
+    -webkit-box-orient: initial;
+    overflow: visible;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+.profile-bio-more {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    font-weight: 600;
+    color: #a78bfa;
+    cursor: pointer;
+    display: inline;
+    -webkit-tap-highlight-color: transparent;
+}
+.profile-bio-more:active { opacity: 0.6; }
 
 .profile-read-more {
     background: none;
@@ -4356,7 +4357,6 @@ background: rgba(17, 21, 31, 0.70);
 
 body.light-mode .chat-avatar {
     background: var(--blank-avatar-bg);
-    border: 0.5px solid rgba(0, 0, 0, 0.8);
     color: rgba(0, 0, 0, 0.7);
 }
 
@@ -8357,20 +8357,6 @@ body.light-mode .friends-bar-title {
     display: block;
 }
 
-.friend-story-avatar-initials {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-background: radial-gradient(circle at top left, rgba(255,255,255,0.35), transparent 30%), radial-gradient(circle at bottom right, rgba(255,255,255,0.1), transparent 40%), linear-gradient(135deg, #1d4ed8 0%, #4338ca 45%, #7e22ce 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.5px;
-}
-
 .friend-story-name {
     font-size: 11px;
     color: rgba(255, 255, 255, 0.75);
@@ -11267,19 +11253,6 @@ body.light-mode .group-avatar-badge { border-color: #ffffff; }
     border-radius: 50px;
     object-fit: cover;
 }
-.msg-avatar-initials {
-    display: flex;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--blank-avatar-bg);
-    align-items: center;
-    justify-content: center;
-    color: #fff;
-    font-size: 12px;
-    font-weight: 600;
-
-}
 
 
 
@@ -11300,7 +11273,6 @@ body.light-mode .group-avatar-badge { border-color: #ffffff; }
 
 /* Default group picture (SVG) fills whatever avatar circle it's in */
 .group-default-avatar { width: 100%; height: 100%; border-radius: 50%; }
-#chatAvatarInitials .group-default-avatar { width: 100%; height: 100%; }
 
 body.light-mode .chat-join-message span {
     color: rgba(0, 0, 0, 0.5);
@@ -11328,7 +11300,6 @@ body.light-mode .chat-join-message span {
 #profileViewScreen:not(.group-mode) #threadInfoMembersSection { display: none !important; }
 
 #profileViewScreen.group-mode #profileViewPic,
-#profileViewScreen.group-mode #profileViewInitials,
 #profileViewScreen.group-mode #profileViewName,
 #profileViewScreen.group-mode #profileViewGenderCountryDisplay,
 #profileViewScreen.group-mode #profileViewActions,
@@ -11741,15 +11712,10 @@ body.light-mode .thread-info-count{
 body.light-mode .mention-item { color: #000; }
 
 .mention-avatar { position: relative; width: 32px; height: 32px; flex-shrink: 0; }
-.mention-avatar-img, .mention-avatar-initials {
+.mention-avatar-img {
     width: 32px; height: 32px; border-radius: 50%;
 }
 .mention-avatar-img { object-fit: cover; display: block; }
-.mention-avatar-initials {
-    display: flex; align-items: center; justify-content: center;
-    background: var(--blank-avatar-bg);
-    color: #fff; font-size: 13px; font-weight: 700;
-}
 .mention-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* "mentioned" label under a group message + its people list */
@@ -13770,4 +13736,65 @@ html.native-app:not(.is-duo-folded) #xf-items {
     display: block;
     flex: none;
     height: 48px;
+}
+
+
+/* ── Profile card: stats + bio merged into ONE pill (stats on top, bio below).
+       No bio -> .no-bio hides the bio part and it is just the stats pill. ── */
+.profile-card{width:100%;box-sizing:border-box;padding:14px 10px;border-radius:23px;margin-bottom:0px;
+  box-shadow:0 0 40px rgba(0,0,0,.25),0 0 16px rgba(0,0,0,.2),0 0 4px rgba(0,0,0,.15),inset 0 0 2px rgba(255,255,255,.6);
+  background-color:color-mix(in srgb,var(--c-glass) 20%,transparent) !important;
+  backdrop-filter:blur(20px) url(#switcher) saturate(var(--saturation)) !important;
+  -webkit-backdrop-filter:blur(20px) saturate(var(--saturation)) !important;
+  border:1.0px solid rgba(255,255,255,.2)}
+body.light-mode .profile-card{background-color:color-mix(in srgb,var(--c-light) 30%,transparent) !important}
+html body .profile-card .profile-stats-row,
+html body .profile-card .profile-bio-wrap{background:none !important;background-color:transparent !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border:none !important;box-shadow:none !important}
+.profile-card .profile-stats-row{gap:0 !important;padding:0 !important;margin:0 !important}
+.profile-card .profile-stat-item+.profile-stat-item{border-left:1px solid rgba(255,255,255,.2)}
+.profile-card .pstat-value{font-size:20px;font-weight:800}
+.profile-card .pstat-label{color:rgba(255,255,255,.8)}
+html body .profile-card .profile-bio-wrap{padding:14px 0 0 !important;margin-top:14px;border-top:1px solid rgba(255,255,255,.18) !important}
+.profile-card.no-bio .profile-bio-wrap{display:none !important}
+
+
+/* ── Profile screens: soft shadow at the very top, in the status-bar colour ──
+   Lives inside #settingsScreen, #profileViewScreen and #voiceChatScreen. The wrapper is a
+   zero-height sticky box (so it stays at the top while the screen scrolls and takes no room);
+   its ::before draws the fade. --profile-top-color is written by the status-bar script in
+   home.html: the exact colour the status bar gets on these pages. Sits above the page content
+   but below the header buttons (z-index 100). */
+.profile-top-shadow {
+    position: sticky;
+    top: 0;
+    height: 0;
+    flex: none;
+    z-index: 50;
+    pointer-events: none;
+}
+.profile-top-shadow::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: calc(env(safe-area-inset-top, 0px) + 56px);
+    pointer-events: none;
+    background: linear-gradient(to bottom,
+        var(--profile-top-color, transparent) 0,
+        var(--profile-top-color, transparent) env(safe-area-inset-top, 0px),
+        color-mix(in srgb, var(--profile-top-color, transparent) 70%, transparent) calc(env(safe-area-inset-top, 0px) + 10px),
+        color-mix(in srgb, var(--profile-top-color, transparent) 38%, transparent) calc(env(safe-area-inset-top, 0px) + 22px),
+        color-mix(in srgb, var(--profile-top-color, transparent) 14%, transparent) calc(env(safe-area-inset-top, 0px) + 40px),
+        transparent 100%);
+}
+#profileViewScreen.group-mode .profile-top-shadow { display: none; }
+
+
+/* ── Modals: moved up by --modal-lift (set in script.js) so they sit in the middle of the whole screen ── */
+.custom-alert-modal {
+    transform: translate(-50%, calc(-50% - var(--modal-lift, 0px)));
+}
+.modal-content,
+.logout-overlay-box {
+    transform: translateY(calc(-1 * var(--modal-lift, 0px)));
 }

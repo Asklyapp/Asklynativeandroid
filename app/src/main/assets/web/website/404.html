@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Askly">
+<meta property="og:title" content="You were shared a broken link">
+<meta property="og:description" content="Tap here to preview the pin's profile.">
+<meta property="og:image" content="https://www.asklyapp.xyz/icns/sys/icn.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="You were shared an Askly pin">
+<meta name="twitter:description" content="Tap here to preview the pin's profile.">
+<meta name="twitter:image" content="https://www.asklyapp.xyz/icns/sys/icn.png">
+
+
+
+
+<title>Askly Web Broken Page</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{--c-glass:#bbbbbc;--saturation:800%}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;scrollbar-width:none}
+body::-webkit-scrollbar{display:none}
+
+/* ── header (same look as the rest of the app) ── */
+:root{--hdr:calc(env(safe-area-inset-top,0px) + 56px)}
+.bar{position:fixed;top:0;left:0;right:0;z-index:100;height:var(--hdr);padding:env(safe-area-inset-top,0px) 16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(0,0,0,.35);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid rgba(255,255,255,.12)}
+.brand{font-weight:900;font-size:25px;letter-spacing:-.9px;color:#fff;white-space:nowrap}
+.home{background:#8b5cf6;color:#fff;text-decoration:none;font-weight:600;font-size:13px;padding:9px 14px;border-radius:10px;text-align:center;line-height:1.2}
+.home:active{transform:scale(.96)}
+.hdr-left{display:flex;align-items:center;gap:8px}
+
+/* ── stage ── */
+#stage{position:fixed;top:var(--hdr);left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:24px;text-align:center;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%,rgba(139,92,246,.25),transparent 60%),
+    radial-gradient(ellipse 60% 40% at 50% 110%,rgba(30,64,175,.25),transparent 60%),
+    #000}
+
+.code{font-size:clamp(90px,22vw,180px);font-weight:900;letter-spacing:-6px;line-height:1;margin:0;
+  background:linear-gradient(135deg,#8b5cf6 0%,#a78bfa 35%,#ec4899 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 8px 30px rgba(139,92,246,.35))}
+
+.mascot{width:min(62vw,280px);height:auto;margin:-8px 0 4px;display:block;position:relative;z-index:1;
+  filter:drop-shadow(0 0 40px rgba(139,92,246,.45));
+  animation:floaty 4s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-14px) rotate(1.5deg)}}
+
+.msg{max-width:420px;font-size:18px;font-weight:600;line-height:1.5;color:rgba(255,255,255,.9);margin:10px 0 22px;text-wrap:balance}
+.msg em{font-style:normal;color:#a78bfa}
+
+.sub{max-width:340px;font-size:14px;color:rgba(255,255,255,.55);margin:0 0 26px}
+.sub code{color:#a78bfa;font-family:ui-monospace,monospace;font-size:13px}
+
+.cta{display:inline-flex;align-items:center;gap:8px;background:#8b5cf6;color:#fff;font-weight:700;font-size:15px;padding:14px 26px;border-radius:14px;text-decoration:none;box-shadow:0 8px 30px rgba(139,92,246,.4);transition:transform .15s ease}
+.cta:hover{transform:translateY(-2px)}
+.cta:active{transform:scale(.96)}
+
+/* faint grid backdrop */
+#stage::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:radial-gradient(ellipse 70% 60% at 50% 45%,#000 30%,transparent 75%);
+  -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 45%,#000 30%,transparent 75%)}
+</style></head>
+<body>
+
+<div class="bar">
+  <a class="hdr-left" href="/" style="text-decoration:none;display:flex;align-items:center;gap:8px;">
+    <img style="height:30px;width:30px;" src="/icns/asklyl.svg" alt="Askly">
+    <span class="brand">Askly</span>
+  </a>
+  <a class="home" href="/">Home</a>
+</div>
+
+<main id="stage">
+  <h1 class="code">404</h1>
+  <img class="mascot" src="/icns/searched.PNG" alt="Askly mascot searching">
+  <p class="msg" id="randomMessage">
+  Are you from the <em>future</em>? Cause I looked everywhere and we don't have that yet.
+</p>
+  <p class="sub">The link you followed points to <code>nothing</code> — it may have moved or never existed.</p>
+  <a class="cta" href="/">Take me home</a>
+</main>
+
+<script>
+
+const messages = [
+  // ORIGINAL MESSAGES
+  "Are you from the <em>future</em>? Cause I looked everywhere and we don't have that yet.",
+  "Are you trying to impress broken Askly url trade? Cause why are you here?",
+  "Well, this is awkward. Even Askly doesn't know where you are.",
+  "404. Not found. Just like your sense of direction.",
+  "We've searched everywhere. Even the owl gave up.",
+  "This page has left the conversation.",
+  "The page you're looking for is currently unavailable. Probably on vacation.",
+  "You found absolutely nothing. Congratulations.",
+  "Plot twist: the page never existed.",
+  "This URL has officially ghosted you.",
+  "Even Google couldn't save you here.",
+  "The owl searched. The owl failed. The owl is disappointed.",
+  "Wrong address. Wrong destination. Wrong everything.",
+  "Askly called. It said this page doesn't exist.",
+  "You took a wrong turn somewhere. Embarrassing.",
+  "There's nothing here. Not even a loading screen.",
+  "This page is more missing than your common sense.",
+  "404: The page has decided to pursue other opportunities.",
+  "We're not hiding anything. There's literally nothing here.",
+  "The link is broken. Your confidence doesn't have to be.",
+  "Somewhere, an owl is questioning your navigation skills.",
+  "You wanted a page. We delivered disappointment.",
+  "This is not the destination you were looking for.",
+  "The internet is huge. This page isn't part of it.",
+  "Congratulations! You've discovered a page that doesn't exist.",
+  "Askly looked everywhere. Please stop making it search.",
+  "This page wasn't invited.",
+  "The URL is giving absolutely nothing.",
+  "Did you type that URL with your eyes closed?",
+  "404. Even the server is confused.",
+
+  // NEW: CORPORATE DRAMA
+  "We couldn't find the page, but you're not imagining things. We could've sworn we saw it too. We've suspended all infrastructure operations to investigate. Please come back in approximately 7 years.",
+  "You're not crazy. This page definitely existed. We think. Unfortunately, our entire infrastructure team has disappeared trying to find it.",
+  "We believe you. We really do. We've temporarily halted all Askly operations while our engineers search for this page. Estimated resolution: 7 business years.",
+  "After an extensive internal investigation, we've concluded that the page is missing. Our apologies. We've also lost the investigation report.",
+  "Our engineers have been notified. They've requested that you stop asking questions until further notice.",
+  "We interrupted several important infrastructure operations to locate this page. Unfortunately, we found absolutely nothing. You're welcome.",
+  "This page was last seen somewhere on our servers. If found, please return it to Askly headquarters.",
+  "We regret to inform you that our search operation has been unsuccessful. The owl has been promoted to head of investigations.",
+  "We know what you're looking for. Unfortunately, our servers have chosen not to cooperate.",
+  "Our infrastructure team is currently searching for this page. They've been missing for three days. We're beginning to get concerned.",
+  "We sincerely apologise for the inconvenience. We have absolutely no idea what happened.",
+  "The page exists in our hearts. Unfortunately, not on our servers.",
+  "We've escalated this incident to management. Management has escalated it to absolutely nobody.",
+  "Our servers have confirmed that this page is not present. They refuse to elaborate.",
+  "We have initiated a full-scale search operation. Please allow 7 years for completion.",
+  "Following a lengthy investigation, we can confirm that something has gone terribly wrong.",
+
+  // NEW: SARCASTIC ASKLY
+  "Oh, you again. Still looking for that page?",
+  "The owl has filed a formal complaint about your navigation.",
+  "Not to be dramatic, but what exactly are you doing here?",
+  "This is a 404 page, not a personality test. Although you failed both.",
+  "We'd tell you where the page went, but we're currently not speaking.",
+  "You clicked. We disappointed. A beautiful partnership.",
+  "The page is missing. The embarrassment is permanent.",
+  "Have you considered going home? Just a thought.",
+  "You have officially reached the end of our patience.",
+  "We checked under the sofa. Nothing.",
+  "This URL has been reported missing. Please don't contact us.",
+  "Even the loading spinner wouldn't entertain this request.",
+  "Somebody should probably tell the server what it's supposed to be doing.",
+  "This page is unavailable, and frankly, so are we.",
+  "You are currently experiencing a premium-grade disappointment.",
+  "We have no answers. Only an owl.",
+  "Please remain calm. Nobody here knows what's happening.",
+  "The page went missing and left no forwarding address.",
+  "We could make something up, but we respect you too much.",
+  "Askly is functioning normally. This page is simply not participating.",
+
+  // NEW: TECHNOLOGY CHAOS
+  "The server said no. We respect its boundaries.",
+  "404: Page not found. Have you tried turning your expectations off and on again?",
+  "The database has been questioned. It has requested legal representation.",
+  "Our servers are having an existential crisis.",
+  "A packet was lost somewhere. We suspect foul play.",
+  "The page has disconnected from reality.",
+  "Our backend is currently experiencing trust issues.",
+  "The request was received. The page was not.",
+  "Something went wrong. We just don't know what, where, or why.",
+  "The internet delivered your request. Askly failed to deliver the page.",
+  "The server is online. Your page is not. Awkward.",
+  "404: The digital equivalent of walking into the wrong room.",
+  "The page has been deleted from existence. Probably.",
+  "Our database has entered witness protection.",
+  "The server has seen things. It refuses to talk.",
+
+  // NEW: ABSOLUTE NONSENSE
+  "If this page were a person, we'd be filing a missing persons report.",
+  "Somewhere out there, this page is living its best life.",
+  "We sent the owl to investigate. She came back with absolutely no information.",
+  "The page has gone on an extended lunch break. No return date.",
+  "This page is currently unavailable due to personal reasons.",
+  "We searched the entire internet. We accidentally found Wikipedia instead.",
+  "The page is playing hide and seek. It's winning.",
+  "You found the one place on Askly where absolutely nothing happens.",
+  "The owl would like to speak to your manager.",
+  "We're starting to think this page never liked us.",
+  "This is getting embarrassing for everyone involved.",
+  "Please enjoy this completely unnecessary 404 experience.",
+  "The page has moved on. Maybe you should too.",
+  "Even the universe couldn't locate this URL.",
+  
+  // BOEING 747 INCIDENTS ✈️
+
+  "We tried looking for this page, but accidentally established a connection with a random Boeing 747. We'll get back to you after landing.",
+  
+  "Our engineers were searching for your page when someone spotted a Boeing 747. The investigation has been temporarily suspended.",
+  
+  "We regret to inform you that our search team has diverted its attention to the Queen of the Skies. Your page will have to wait.",
+  
+  "404: Page not found. However, we did find a Boeing 747, so technically the investigation was a success.",
+  
+  "We were this close to finding your page, but a Boeing 747 appeared on our radar. Priorities.",
+  
+  "Our servers attempted to locate your page but accidentally filed a flight plan for a Boeing 747.",
+  
+  "The page is missing. The Boeing 747 is not. We consider this a partial victory.",
+  
+  "We sent the owl to investigate. She came back talking about engine thrust, wing flex and a Boeing 747.",
+  
+  "Our infrastructure team has temporarily abandoned the search to admire a passing Boeing 747. We understand their decision.",
+  
+  "We couldn't find your page, but we did manage to locate the Queen of the Skies. You're welcome.",
+  
+  "The search operation was interrupted by an unexpected Boeing 747 sighting. Nobody is available to explain further.",
+  
+  "Your page is missing, but somewhere in the world, a Boeing 747 is cruising at 35,000 feet. Some things are more important.",
+  
+  "We accidentally connected to an aircraft tracking system while searching for your page. There's a 747 involved. Obviously.",
+  
+  "Our servers have detected something much more important than this missing page: a Boeing 747 approaching its destination.",
+  
+  "We apologise for the delay. Our search team is currently discussing the superiority of four-engine aviation.",
+  
+  "The page couldn't be located. However, our engineers have successfully identified a Boeing 747-400. Productivity is questionable.",
+  
+  "We were searching for your URL when the Queen of the Skies appeared. The entire team has forgotten what they were doing.",
+  
+  "Askly's search operation has been delayed due to an unexpected aviation-related distraction. Estimated departure: unknown.",
+  
+  "We couldn't find the page, so we checked the skies instead. At least the Boeing 747 knows where it's going.",
+  
+  "Your requested page is missing. Our attention, however, is currently somewhere over the Atlantic Ocean aboard a Boeing 747.",
+  
+  "The owl has submitted a flight attendant application. Your missing page is no longer her responsibility.",
+  
+  "We have temporarily redirected our computing resources towards appreciating the engineering masterpiece that is the Boeing 747.",
+  
+  "Our servers are operational. Our engineers are distracted. There's a 747 involved. We apologise.",
+  
+  "We attempted to recover your page but accidentally initiated a full investigation into the Boeing 747's retirement.",
+  
+  "The page has not been found. The Queen of the Skies has, however, been found absolutely fabulous.",
+  
+  "Please remain seated. Our search operation has encountered unexpected turbulence after spotting a Boeing 747.",
+  
+  "We were looking for your page, but somehow ended up researching the Boeing 747's upper deck. Classic Askly.",
+  
+  "The search team has gone missing. Last seen boarding a Boeing 747. We are choosing not to investigate.",
+  
+  "We couldn't find your page. We did, however, find four engines, two decks and a very good reason to forget about work.",
+  
+  "Your page is currently unavailable. Our apologies. We're busy tracking the Queen of the Skies.",
+  
+  "The investigation has been postponed until further notice. A Boeing 747 has been spotted, and frankly, we have priorities.",
+  
+  "We tried searching our database, but the database started playing airport departure announcements. Nobody knows why.",
+  
+  "Our owl has requested a window seat on the next Boeing 747. We have approved her leave of absence.",
+  
+  "The page is missing, but the 747 is flying. At least somebody has their life together.",
+  
+  "We sincerely apologise. Our entire engineering department is currently emotionally invested in a Boeing 747 landing.",
+
+  "The only thing loading here is our disappointment.",
+  
+  
+  // THE DARK SIDE OF ASKLY 🌑
+
+  "You've found the dark side of Askly. Nobody is supposed to be here. And no, nobody is going to believe you.",
+  
+  "Congratulations. You've discovered a side of Askly that even our developers pretend doesn't exist.",
+  
+  "You weren't supposed to find this page. Actually, you're not supposed to tell anyone either.",
+  
+  "Welcome to the other side of Askly. We would explain, but we're not entirely sure ourselves.",
+  
+  "You've entered the part of Askly that doesn't appear on the company tour. Please act natural.",
+  
+  "Nobody will believe you when you tell them what you found here. Honestly, we wouldn't either.",
+  
+  "This is the Askly equivalent of finding a locked door in an abandoned building. Why did you open it?",
+  
+  "You've reached a page that was never meant to see daylight. Anyway, there's a Home button.",
+  
+  "The developers know about this page. They just don't talk about it.",
+  
+  "You've discovered Askly's unofficial underground department. Unfortunately, we're closed.",
+  
+  "If anyone asks, you never saw this page. We have a reputation to maintain.",
+  
+  "This URL has taken you somewhere rather unusual. We'd recommend pretending it never happened.",
+  
+  "Welcome to the part of Askly that even the owl refuses to investigate.",
+  
+  "You have found something that wasn't on the roadmap. Not even remotely.",
+  
+  "This page is so forgotten that our own servers don't recognise it.",
+
+  // SECRET ASKLY LORE 🔍
+
+  "Somewhere in Askly, there's a page that nobody remembers creating. This isn't it. Probably.",
+  
+  "You've unlocked absolutely nothing. But it did feel important for a second.",
+  
+  "There are things in Askly that even our database cannot explain.",
+  
+  "The URL brought you here. We don't know what brought you to the URL.",
+  
+  "This page has been classified as unnecessary information. Access denied.",
+  
+  "You have discovered an undocumented feature: disappointment.",
+  
+  "The owl has seen this page before. She refuses to discuss it.",
+  
+  "There is no secret message here. Stop looking. Seriously.",
+  
+  "You weren't meant to find this. The fact that you did is between us.",
+  
+  "Askly has many mysteries. This is unfortunately one of the less interesting ones.",
+
+  // EXTRA DRAMATIC CORPORATE MESSAGES 🏢
+
+  "Our legal department has advised us not to comment on the disappearance of this page.",
+  
+  "The incident has been reported to senior management. Senior management is currently unavailable.",
+  
+  "We've opened an internal investigation. The investigation has opened another investigation.",
+  
+  "Your request has been received, acknowledged, misunderstood and ultimately rejected.",
+  
+  "We are aware of the situation. We are also aware that we cannot fix it.",
+  
+  "An official statement regarding this missing page will be released in 2043.",
+  
+  "Askly takes missing pages very seriously. Unfortunately, this one has gone missing.",
+  
+  "Our developers have reviewed the situation and collectively decided to go home.",
+  
+  "We have absolutely no further comments at this time.",
+  
+  "This incident has been assigned reference number 404-HELP-ME.",
+
+  // INTERNET CHAOS 💻
+
+  "You've reached the digital equivalent of a dead end.",
+  
+  "The internet is working. Askly is working. This particular page is simply not interested.",
+  
+  "Somewhere between your click and our server, things went terribly wrong.",
+  
+  "The page has left the building. Security has been notified.",
+  
+  "We would offer an explanation, but the explanation is also missing.",
+  
+  "This is what happens when you trust a URL with your entire afternoon.",
+  
+  "You have successfully wasted a perfectly good internet connection.",
+  
+  "A page was expected. A page was not delivered. Nobody is taking responsibility.",
+  
+  "The server is giving us the silent treatment.",
+  
+  "We searched the cloud. It was cloudy.",
+
+  // THE OWL IS LOSING IT 🦉
+
+  "The owl has requested a transfer to another department.",
+  
+  "Our mascot is aware of the situation and would like to be excluded from further investigations.",
+  
+  "The owl searched for 45 minutes. She now wants a salary increase.",
+  
+  "She's holding a magnifying glass, not a miracle. Please lower your expectations.",
+  
+  "The owl says it's not her problem anymore.",
+  
+  "We've asked the owl to find the page. She's currently staring at you.",
+  
+  "The owl has officially resigned. Her final message was 'absolutely not'.",
+
+  // MORE BOEING 747 NONSENSE ✈️
+
+  "You've found the dark side of Askly. Coincidentally, it's somewhere over the Atlantic aboard a Boeing 747.",
+  
+  "We were going to investigate this missing page, but a Boeing 747 just taxied past. The investigation is cancelled.",
+  
+  "Our servers have diverted all attention to the Queen of the Skies. Please understand that this is a priority matter.",
+  
+  "The page is missing. The Boeing 747 is airborne. One of these situations is significantly more exciting.",
+  
+  "We tried contacting the missing page, but the only response we received was a Boeing 747 engine noise.",
+  
+  "Askly has temporarily suspended all operations to appreciate the engineering brilliance of the Boeing 747.",
+  
+  "The owl has boarded a 747 and is no longer accepting support tickets.",
+  
+  "Your page is somewhere out there. So is a Boeing 747. We know which one we'd rather find.",
+  
+  "The search has been delayed due to a four-engine distraction. We regret nothing.",
+  
+  "We couldn't locate your page, but we did locate the Queen of the Skies. That's basically the same thing, right?",
+  
+  // BOT OR HUMAN? 🤖
+
+  "Are you a bot or a human? Actually, never mind. We're not giving you the page anyway. 404. Not found. Of course.",
+  
+  "Are you human? Are you a bot? Are you even supposed to be here? Doesn't matter. The page is missing.",
+  
+  "Before we continue, we'd like to know if you're a real person. Actually, forget it. There's nothing here.",
+  
+  "Please confirm you're not a robot. Not that it matters. This page doesn't exist either way.",
+  
+  "Human verification complete. Unfortunately, the page is still missing. Awkward.",
+  
+  "We've determined that you're probably human. Unfortunately, we're still not giving you the page.",
+  
+  "Bot detected? Human detected? Honestly, we don't care. The page is unavailable.",
+  
+  "We were going to ask you to complete a CAPTCHA, but even the CAPTCHA couldn't find this page.",
+  
+  "Are you a real person looking for a real page? Because neither seems to be available right now.",
+  
+  "Our security system has accepted your request. Our server has rejected your expectations.",
+  
+  "Congratulations, you've passed our imaginary human verification test. Here's your reward: absolutely nothing.",
+  
+  "We don't know whether you're a bot or a human, but we do know you're in the wrong place.",
+  
+  "Please identify yourself. Never mind. We don't have the page you're looking for.",
+  
+  "You've successfully proven that you're not a robot. Unfortunately, that doesn't make this page exist.",
+  
+  "Our system is questioning your identity. We're questioning why you're here.",
+
+  // ASKLY IS JUDGING YOU 💀
+
+  "What exactly were you expecting to find here? A functioning webpage?",
+  
+  "You came all this way just to see a 404. We hope it was worth it.",
+  
+  "We admire your determination. Unfortunately, determination cannot recover missing URLs.",
+  
+  "You really thought this was going to work? That's adorable.",
+  
+  "We could help you, but then we'd have to pretend we know what happened.",
+  
+  "You've made it this far. Unfortunately, so has our disappointment.",
+  
+  "We see what you're trying to do. We just don't see the page.",
+  
+  "You have excellent internet access and questionable navigation skills.",
+  
+  "This is your reminder that not every link deserves your trust.",
+  
+  "We'd say nice try, but we're not sure what you were trying.",
+  
+  "You clicked that link with so much confidence. We almost feel bad.",
+  
+  "Your curiosity is impressive. Your destination choices are not.",
+  
+  "We appreciate the visit. We just wish there was something to visit.",
+  
+  "You look lost. The owl agrees.",
+  
+  "It's not you. Actually, it might be you. Either way, it's a 404.",
+
+  // FAKE CUSTOMER SUPPORT ☎️
+
+  "Thank you for contacting Askly. Your page is missing. Your call is important to us. Please remain disappointed.",
+  
+  "Your request has been placed in a queue. The queue has also gone missing.",
+  
+  "An Askly representative will be with you shortly. Estimated waiting time: approximately forever.",
+  
+  "We understand your frustration. We simply cannot understand where the page went.",
+  
+  "Thank you for your patience. We have none left, but thank you anyway.",
+  
+  "Your issue has been escalated to someone who knows even less than we do.",
+  
+  "We've received your complaint. Unfortunately, we've also misplaced the complaint department.",
+  
+  "Our support team is currently unavailable. They saw the URL and left.",
+  
+  "We apologise for the inconvenience. Please accept this completely useless 404 page as compensation.",
+  
+  "Your case has been closed due to a severe lack of existing webpages.",
+  
+  "We value your feedback. Unfortunately, we cannot value your missing page because we cannot find it.",
+
+  // ASKLY'S QUESTIONABLE SECURITY DEPARTMENT 🔐
+
+  "Access denied. Not because you're dangerous. We just don't have anything to show you.",
+  
+  "You have entered an area that doesn't exist. Please leave immediately.",
+  
+  "Our security team has investigated your request and found absolutely nothing suspicious. Just nothing.",
+  
+  "Your access has been approved. The page has not.",
+  
+  "We could let you in, but there's literally nowhere to go.",
+  
+  "You've reached a restricted area. The restriction is that the page doesn't exist.",
+  
+  "This URL has been flagged for suspicious levels of non-existence.",
+  
+  "We would verify your access permissions, but first we'd need an actual page.",
+
+  // EXISTENTIAL CRISIS 😭
+
+  "If a webpage doesn't exist, did you really visit it? Think about that.",
+  
+  "Perhaps the real page was the friends we made along the way. Unfortunately, we made none.",
+  
+  "Some pages are lost. Some are forgotten. This one was apparently never born.",
+  
+  "We exist. You exist. This page? We're not so sure.",
+  
+  "Have you ever wondered whether the internet is just a collection of missing pages?",
+  
+  "The page may be gone, but the 404 will remain. Probably.",
+  
+  "We don't know where we're going either. At least we're honest about it.",
+  
+  "Nothing is permanent. Not even this URL, apparently.",
+  
+  "Maybe the page is inside you. We recommend checking the Home button instead.",
+
+  // RANDOM ASKLY CHAOS 💜
+
+  "We regret to inform you that your destination has been replaced with absolutely nothing.",
+  
+  "This page is currently experiencing an identity crisis.",
+  
+  "The URL has been summoned. The page has not answered.",
+  
+  "We've checked the front end, the back end and the emotional well-being of our servers. Nothing.",
+  
+  "This page is not available in your region, your timeline or any known dimension.",
+  
+  "You have reached the wrong side of the internet. Please turn around.",
+  
+  "We'd love to show you something, but we seem to have misplaced everything.",
+  
+  "This is not a drill. Actually, it is just a 404. Please relax.",
+  
+  "The page is missing, and frankly, we're beginning to take it personally.",
+  
+  "You have successfully discovered one of Askly's least useful features.",
+  
+  "We don't have the page. We don't have an explanation. We do have an owl.",
+  
+  "Your browser brought you here. We suggest having a conversation with it.",
+  
+  "This page has been discontinued before it was even introduced.",
+  
+  "Askly would like to thank you for visiting absolutely nowhere.",
+  
+  "We tried. The server tried. Nobody succeeded.",
+  
+  
+  // ASKLY IT SUPPORT DEPARTMENT 💻
+
+  "OMG, it doesn't work. Have we tried unplugging it and plugging it back in? No? Okay, give us a minute.",
+  
+  "We've encountered a problem. Our official solution is to turn everything off, panic briefly, and turn it back on.",
+  
+  "Have you tried refreshing? Actually, don't. It won't help. We just wanted to feel useful.",
+  
+  "Our IT department has recommended restarting the server. The server has declined.",
+  
+  "We're going to try unplugging the internet and plugging it back in. Please hold.",
+  
+  "The technical team is currently staring at the problem hoping it fixes itself.",
+  
+  "We have identified the issue. Unfortunately, identifying it was the only thing we managed to do.",
+  
+  "Our troubleshooting process has reached step one. We're already struggling.",
+  
+  "Have you tried turning your device off and on again? It won't bring the page back, but at least something will happen.",
+  
+  "We've called IT. IT has called someone else. Nobody knows what's going on.",
+  
+  "The server is experiencing difficulties. We've offered it a glass of water and some time alone.",
+  
+  "We're currently performing advanced technical procedures, also known as guessing.",
+  
+  "Our engineers have successfully located the problem. Unfortunately, they cannot locate the page.",
+  
+  "We have attempted to restart the database. It restarted with the same attitude.",
+  
+  "Please wait while we pretend to know what we're doing.",
+  
+  "The problem has been identified as a problem. Further investigation is required.",
+
+  // REFRESHING DOES ABSOLUTELY NOTHING 🔄
+
+  "Fun fact: refreshing this page does absolutely nothing except give you another random message. And it won't be the same one, because if we can't remember where your page went, how are we supposed to remember what we told you last time?",
+  
+  "Go ahead. Refresh. We dare you. You'll get a different message, but the page will still be missing. We have our priorities.",
+  
+  "Refreshing this page is completely pointless. But hey, at least our collection of excuses is growing.",
+  
+  "Fun fact: every time you refresh, we forget what we just told you. It's not a bug. It's apparently our personality.",
+  
+  "You can refresh as many times as you like. We'll keep making things up. The page isn't coming back.",
+  
+  "Refreshing won't recover your page. It will, however, give you another opportunity to be disappointed by our creativity.",
+  
+  "We don't remember what we said on your last visit. We don't even remember what happened to the page. Consistency is not our strongest feature.",
+  
+  "Go ahead and refresh. We love repeating ourselves, except we won't, because we don't remember what we said.",
+  
+  "Every refresh gives you a brand-new excuse. Unfortunately, none of them come with your missing page.",
+  
+  "You refreshed again? Interesting. Still no page. But look, a new message!",
+  
+  "This page has absolutely no memory of your previous visit. Frankly, neither do we.",
+  
+  "We could tell you what happened last time you visited, but that would require us to remember. And that's asking a lot.",
+  
+  "Refresh this page and watch absolutely nothing improve. At least the message changes.",
+  
+  "Your persistence is admirable. Our memory is not.",
+  
+  "The page is still missing. The message is different. That's called progress at Askly.",
+  
+  "We have no idea what we told you five seconds ago. Please enjoy another explanation.",
+  
+  "Every reload is a fresh start. Not for the page, obviously. Just for our excuses.",
+  
+  "This is probably your fifth refresh. We wouldn't know. We have the memory of a goldfish.",
+  
+  "We promise the next refresh will be different. Not better. Just different.",
+
+  // QUESTIONABLE ENGINEERING DECISIONS 🔧
+
+  "We've temporarily fixed the issue by pretending it doesn't exist.",
+  
+  "Our developers are working very hard to find a solution. We think. Nobody has seen them today.",
+  
+  "The good news is that we know something is broken. The bad news is that it's literally everything.",
+  
+  "We've deployed a solution. It has created three new problems. Classic.",
+  
+  "The backend says it's fine. The frontend says it's fine. Somehow, you're still here.",
+  
+  "Our latest update was supposed to fix this. It has introduced a new and exciting way for things to go wrong.",
+  
+  "We have decided to leave the problem for tomorrow. Tomorrow has been notified.",
+  
+  "The server has been restarted 47 times. We're beginning to suspect the problem might be elsewhere.",
+  
+  "Our developers are currently debating whether this is a feature or a bug.",
+  
+  "We have absolutely no idea how this happened, but we're confident it was probably someone's fault.",
+  
+  "The problem is under control. We have no control over it, but it is definitely under something.",
+  
+  "Our engineering team has requested a moment of silence for the missing page.",
+  
+  "We've tried everything except the thing that would actually fix it.",
+  
+  "The website is working exactly as intended. Unfortunately, nobody intended this.",
+
+  // ASKLY HAS MEMORY ISSUES 🧠
+
+  "Sorry, have we met before? We can't remember. We also can't remember where your page went.",
+  
+  "We remember building Askly. We just don't remember building this page.",
+  
+  "Our memory is temporary. Your missing page is apparently permanent.",
+  
+  "We forgot what we were looking for halfway through the investigation.",
+  
+  "The page disappeared, and now our memory is disappearing too. We're having a difficult day.",
+  
+  "We'd apologise for the same thing again, but we can't remember if we already did.",
+  
+  "Every time you visit, it's like meeting us for the first time. Isn't that special?",
+  
+  "We have forgotten your previous request. We have also forgotten the solution. We are consistent in our inconsistency.",
+  
+  "The only thing our servers remember is that something went wrong.",
+  
+  "If we had a memory, we'd probably remember where that page was.",
+
+  // CORPORATE APOLOGIES WITH ZERO SOLUTIONS 🏢
+
+  "We sincerely apologise for this inconvenience. We have no further information and absolutely no timeline.",
+  
+  "Askly acknowledges that this is not ideal. We have decided to acknowledge it again.",
+  
+  "Thank you for your understanding. We don't understand either.",
+  
+  "We are committed to resolving this issue. Our commitment is currently stronger than our technical ability.",
+  
+  "An official update will be provided once we know what we're doing.",
+  
+  "We appreciate your patience during this difficult time for our missing webpage.",
+  
+  "This is an unfortunate situation. We've scheduled a meeting to discuss how unfortunate it is.",
+  
+  "Please be advised that the page remains missing. This concludes our announcement.",
+  
+  "We are aware that you're looking for something. We are also aware that we cannot provide it.",
+  
+  "Your disappointment has been recorded. Unfortunately, the recording has also gone missing."
+
+
+
+  
+];
+
+
+const message = messages[
+  Math.floor(Math.random() * messages.length)
+];
+
+document.getElementById("randomMessage").innerHTML = message;
+</script>
+
+
+</body></html>

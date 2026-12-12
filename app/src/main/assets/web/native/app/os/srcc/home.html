@@ -3,8 +3,7 @@
     
     
 
-<script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-<script>eruda.init();</script>
+
     
 
 
@@ -391,9 +390,9 @@
     return m ? m[1] : '';
   }
   function pvBlank(wrap) {              // the blank avatar picture shown when there is no photo
+    if (typeof _BLANK_AVATAR_SRC !== 'undefined') return _BLANK_AVATAR_SRC;
     var b = wrap && wrap.querySelector('.blank-avatar-img');
-    if (b && b.getAttribute('src')) return b.getAttribute('src');
-    return (typeof _BLANK_AVATAR_SRC !== 'undefined') ? _BLANK_AVATAR_SRC : '';
+    return (b && b.getAttribute('src')) || '';
   }
   // Which profile page is on top right now (if any), and which picture it is showing.
   function pvOwner(top) {              // SPEED: reuses sample()'s hit-test instead of doing a second one
@@ -491,6 +490,7 @@
     try { window.setSystemBars({ statusBar: hex }); } catch (e) {}
   }
 
+  var shadowCol = '';                                   // last colour written to --profile-top-color
   var sampleMs = 0;                                     // running average cost of one sample (shown in ?sbdebug=1)
   function sample() {
     var list, tag, t0 = performance.now();
@@ -508,6 +508,10 @@
     var pc = pvSync(topEl);                               // profile page on top (yours or someone's)
     if (pc) { next = pc; tag = 'profile'; }
     cur = next;
+    if (pc && pc !== shadowCol) {                         // profile pages: same colour feeds .profile-top-shadow
+      shadowCol = pc;
+      document.documentElement.style.setProperty('--profile-top-color', pc);
+    }
     if (isAndroidApp) {
       androidBars(cur);                                                     // Android app: status bar only
     } else {
@@ -904,8 +908,7 @@
                     <p class="auth-step-sub">Optional — you can always add one later</p>
                     <div class="profile-upload-center">
                         <div id="profilePicturePreviewArea" class="profile-preview-circle">
-                            <span id="profileInitials"><img class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt=""></span>
-                            <img id="profilePictureImg" style="display:none; width:100%; height:100%; object-fit:cover; border-radius:50%;">
+                            <img id="profilePictureImg" class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
                         </div>
                         <input type="file" id="signupProfilePicture" accept="image/*" style="display:none;">
                         <button id="signupProfilePictureBtn" class="btn-auth-secondary" style="width:100%;">Choose Photo</button>
@@ -1122,8 +1125,7 @@
                     <!-- Profile -->
                     <button id="settingsBtn" class="tab-item" title="My Profile">
                         <div class="tab-icon tab-icon-avatar">
-                            <img id="headerProfilePicImg" style="display: none;">
-                            <span id="headerProfilePicInitials"><img class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt=""></span>
+                            <img id="headerProfilePicImg" class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="">
                         </div>
                         <span class="tab-label">Profile</span>
                     </button>
@@ -1240,6 +1242,7 @@
         <!-- Full-screen blurred continuation of the avatar photo, tinting the
              ENTIRE page (not just the area right under the photo) — Apple Music style -->
         <div class="settings-bg" id="settingsBg" aria-hidden="true"></div>
+        <div class="profile-top-shadow" aria-hidden="true"></div>
 
         <!-- Top-right edit button (same pen button as the thread page) → opens the profile edit menu -->
         <div class="modal-header" id="settingsProfileHeader" style="justify-content: space-between;">
@@ -1265,8 +1268,7 @@
             <div class="settings-hero" id="settingsHero">
                 <!-- Avatar -->
                 <div class="settings-hero-avatar clickable" id="settingsAvatarClickable">
-                    <img id="settingsProfilePicDisplay" style="display: none;">
-                    <span id="settingsProfilePicFallback"><img class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt=""></span>
+                    <img id="settingsProfilePicDisplay" class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="">
                 </div>
                 <input type="file" id="settingsProfilePicture" accept="image/*" style="display: none;">
                 <p id="settingsProfilePicturePreview" class="file-preview" style="display: none;"></p>
@@ -1282,14 +1284,8 @@
                     <p id="settingsGenderCountryDisplay" class="profile-country-label">-</p>
 
                     <!-- Bio -->
-                    <div class="profile-bio-wrap">
-                        <p id="bioPreview" class="bio-preview profile-bio-text">-</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Stats row -->
-        <div class="profile-stats-row">
+                    <div class="profile-card" id="settingsProfileCard">
+<div class="profile-stats-row">
     <div class="profile-stat-item">
         <span class="pstat-value superstar-count" id="settingsFriendsCount">0</span>
         <span class="pstat-label">Sstars</span>
@@ -1303,9 +1299,14 @@
         <span class="pstat-label">Coins</span>
     </div>
 </div>
+<div class="profile-bio-wrap">
+                        <p id="bioPreview" class="bio-preview profile-bio-text">-</p>
+                    </div>
+</div>
+                </div>
+            </div>
 
-
-            <!-- Gallery -->
+<!-- Gallery -->
             <div class="profile-gallery-wrap">
                 <div class="profile-gallery-header">
                     <span class="profile-gallery-title">Gallery</span>
@@ -1589,8 +1590,7 @@
         </button>
 
         <div class="chat-avatar" id="chatAvatarWrap">
-            <img id="chatAvatarImg" style="display: none;">
-            <span id="chatAvatarInitials"><img class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt=""></span>
+            <img id="chatAvatarImg" class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="">
         </div>
 
         <div class="chat-user-info" id="chatUserInfo">
@@ -1927,6 +1927,7 @@
          gallery, no bio. Bottom-anchored iOS-style call controls instead. -->
     <div id="voiceChatScreen" class="modal-screen" style="display: none;">
         <div class="settings-bg" id="voiceChatBg" aria-hidden="true"></div>
+        <div class="profile-top-shadow" aria-hidden="true"></div>
 
         <div class="modal-header vcH">
             <button id="voiceChatLeaveBtn" class="btn-lg dragme">
@@ -1944,8 +1945,7 @@
             <!-- Profile hero: full-width avatar on top, info centered below (Apple Music "now playing" style) -->
             <div class="settings-hero" id="voiceChatHero">
                 <div class="settings-hero-avatar" id="voiceChatAvatarWrap">
-                    <img id="voiceChatPic" style="display: none;">
-                    <span id="voiceChatInitials"><img class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt=""></span>
+                    <img id="voiceChatPic" class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="">
                 </div>
 
                 <div class="settings-hero-info">
@@ -2792,6 +2792,7 @@
          Add Friend action in its place) -->
     <div id="profileViewScreen" class="modal-screen" style="display: none;">
         <div class="settings-bg" id="profileViewBg" aria-hidden="true"></div>
+        <div class="profile-top-shadow" aria-hidden="true"></div>
 
         <div class="modal-header">
             <button id="closeProfileViewBtn" class="btn-lg dragme">
@@ -2821,8 +2822,7 @@
             <div class="settings-hero" id="profileViewHero">
                 <!-- Avatar -->
                 <div class="settings-hero-avatar" id="profileViewAvatarWrap">
-                    <img id="profileViewPic" style="display: none;">
-                    <span id="profileViewInitials"><img class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt=""></span>
+                    <img id="profileViewPic" class="blank-avatar-img" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%231d4ed8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%234338ca%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237e22ce%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2233%22%20r%3D%2221.7%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M0%20100c0-22.5%2015.8-37.5%2050-37.5S100%2077.5%20100%20100z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E" alt="">
                     <!-- Thread picture (thread chats only; shown by .group-mode) -->
                     <div id="threadInfoPic" class="thread-info-pic"></div>
                 </div>
@@ -2840,16 +2840,8 @@
                     <p id="profileViewGenderCountryDisplay" class="profile-country-label"></p>
 
                     <!-- Bio -->
-                    <div class="profile-bio-wrap">
-                        <p id="profileViewBio" class="bio-preview profile-bio-text">No bio yet</p>
-                        <button id="expandBioBtn" class="profile-read-more" style="display: none;">Read more</button>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- Stats row -->
-            <div class="profile-stats-row">
+                    <div class="profile-card no-bio" id="profileViewCard">
+<div class="profile-stats-row">
                 <div class="profile-stat-item">
                     <span class="pstat-value" id="profileViewStarsCount">0</span>
                     <span class="pstat-label">Sstars</span>
@@ -2861,8 +2853,16 @@
                 
                 
             </div>
-            
-            <!-- Gallery -->
+<div class="profile-bio-wrap">
+                        <p id="profileViewBio" class="bio-preview profile-bio-text">No bio yet</p>
+                        <button id="expandBioBtn" class="profile-read-more" style="display: none;">Read more</button>
+                    </div>
+</div>
+
+                </div>
+            </div>
+
+<!-- Gallery -->
             <div id="profileViewGallerySection" class="profile-gallery-wrap" style="display: none;">
                 <div class="profile-gallery-header">
                     <span class="profile-gallery-title">Gallery</span>
@@ -3083,4 +3083,5 @@
         }
     });
 })();
+</script>
 </script>

@@ -550,6 +550,8 @@ let nativeKbPx = 0;   // keyboard height in CSS px as reported by the app
   document.head.appendChild(st);
 })();
 
+
+
 // ── INVISIBLE FOCUS (ONE METHOD FOR TAPS *AND* PROGRAMMATIC FOCUS) ────────
 // The tap path used to be the only one with the proper invisible-focus
 // sequence; autofocus / el.focus() from code used a different trick (hold
@@ -2008,8 +2010,14 @@ function rectHit(el, pt) {
   const r = el.getBoundingClientRect();
   return r.width > 0 && pt.clientX >= r.left && pt.clientX <= r.right && pt.clientY >= r.top && pt.clientY <= r.bottom;
 }
+// Buttons that sit ON TOP of the chat input (the sticker icon lives inside the field, over its left
+// padding). The input has pointer-events:none, so the rect test below would count a tap on such a
+// button as a tap on the field: it would open the keyboard AND preventDefault the touch, which also
+// kills the button's click. A tap whose real target is one of these buttons belongs to the button.
+const INPUT_OVERLAY_BTN = '#stickerBtn, .msg-sticker-btn, #msgField button';
 function fieldFromEvent(e, pt) {
   if (proxyFocused() && target !== messageInput && e.target === target) return target;
+  if (e.target && e.target.closest && e.target.closest(INPUT_OVERLAY_BTN)) return null;
   return rectHit(messageInput, pt) ? messageInput : null;
 }
 function syncPointerMode() {
@@ -2732,3 +2740,4 @@ window.addEventListener('askly-softkb', (e) => {
   if (el === messageInput) resetKeyboardUI();
   else if (activeOtherInput) dropOtherInput();
 });
+

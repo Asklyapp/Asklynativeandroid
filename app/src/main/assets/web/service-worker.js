@@ -1,11 +1,7 @@
-const CACHE_NAME = 'askly-v118';
+const CACHE_NAME = 'askly-v150';
 
 const STATIC_ASSETS = [
     '/',
-    '/S/s1.PNG',
-    '/S/s2.PNG',
-    '/S/s3.PNG',
-    '/S/s4.PNG',
     '/icns/star.svg',
     '/native/app/os/src/ringing.txt',
     '/native/app/os/src/notification.mp3',
@@ -157,19 +153,7 @@ const STATIC_ASSETS = [
     '/icns/noti.PNG',
     '/icns/profilep.PNG',
     '/icns/sflame.svg',
-    '/icns/sys/aviation.png',
-    '/icns/sys/black-history-light.png',
-    '/icns/sys/black-history.png',
-    '/icns/sys/icn-dark.png',
-    '/icns/sys/icn-dark2.PNG',
     '/icns/sys/icn.png',
-    '/icns/sys/mm-dark.PNG',
-    '/icns/sys/mm.png',
-    '/icns/sys/pride-dark.png',
-    '/icns/sys/pride.png',
-    '/icns/sys/women-history-dark.png',
-    '/icns/sys/women-history.png',
-    '/index.html',
     '/native/app/legal/privacy.htm',
     '/native/app/legal/terms.js',
     '/native/app/os/src/emoji.txt',
@@ -192,20 +176,21 @@ const STATIC_ASSETS = [
     '/themes/index.json',
     '/themes/Christmas.json',
     '/themes/Halloween/icn-christmas.png',
-        '/themes/Halloween.json',
+    '/themes/Halloween.json',
     '/themes/Halloween/',
     '/icns/asklyusr.svg',
-'/icns/gender.svg',
-'/icns/sign.svg',
-'/icns/askly-lock-animated.svg',
-'/icns/age.svg',
-'/icns/askly-earth.svg',
-'/icns/askly-license-scratch.svg',
-'/icns/askly-logo.svg'
+    '/icns/gender.svg',
+    '/icns/sign.svg',
+    '/icns/askly-lock-animated.svg',
+    '/icns/age.svg',
+    '/icns/askly-earth.svg',
+    '/icns/askly-license-scratch.svg',
+    '/icns/askly-logo.svg'
+
 ];
 
 const STATIC_SET = new Set(STATIC_ASSETS);
-const CRITICAL = ['/', '/index.html','/native/app/os/srcc/style.css', '/native/app/os/srcc/script.js'];
+const CRITICAL = ['/native/app/os/srcc/style.css', '/native/app/os/srcc/script.js'];
 const OPTIONAL = STATIC_ASSETS.filter(a => !CRITICAL.includes(a));
 
 

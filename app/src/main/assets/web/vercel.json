@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/website/index.html"
+    },
+    {
+      "source": "/:id([0-9a-fA-F]{8})",
+      "destination": "/website/profile.htm"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/website/404.html"
+    }
+  ]
+}

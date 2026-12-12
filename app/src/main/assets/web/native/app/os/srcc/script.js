@@ -1110,7 +1110,7 @@ const VoiceMsg = (function () {
 
 const CAP_VERSION = '5.0.0'; // change this whenever you release a new version
 _initSQLite().catch(() => {});
-const REQUEST_ID = '076562406870859311';
+const REQUEST_ID = 'lUg0CGFqtVKXDCsGiav4y8NKqpPrNFWIrEz4obpQ1zh2OdZapMiC47REI39ZtA87BCCEMIBpaSIXEDKJifsdD15fANtzk3d6rgMHvqA3JiqfO0mwcgAJCheCMbQbUH3fuAZ2LWnzxzl00kkbKbqvZ4';
 // ── Auth session storage: OPFS only ──────────────────────────────────────────
 // supabase-js keeps the login session (access + refresh token) through this
 // adapter and nowhere else. It lives in OPFS ('auth/session.json'); it is never
@@ -1653,7 +1653,7 @@ function _buildFeedItemElementFromRow(item) {
                     ? 'Thread'
                     : escapeHtml(_firstName(item.otherUserName || item.otherUserDisplay || 'User'));
             const timeHtml = item.questionCreatedAt
-                ? `<span class="message-time-right" data-created-at="${item.questionCreatedAt}" data-is-question="true">${formatQuestionTime(item.questionCreatedAt)}</span>`
+                ? `<span class="message-time-right" data-created-at="${item.questionCreatedAt}" data-is-question="true">${formatQuestionTime(item.questionCreatedAt, item.convId)}</span>`
                 : `<span class="message-time-right">${escapeHtml(item.metaTime || '')}</span>`;
             metaDiv.innerHTML = `<span class="msgnme">${name}</span>${timeHtml}`;
         }
@@ -1668,7 +1668,7 @@ function _buildFeedItemElementFromRow(item) {
                 id: item.otherUserId, name: item.otherUserName,
                 display_name: item.otherUserDisplay,
                 // current picture (saved copy / live-patched dataset), NOT the URL captured when this row was built
-                profile_picture_url: _picCache.get(item.otherUserId)?.url || el.dataset.otherUserPic || item.otherUserPic
+                profile_picture_url: _picCache.get(item.otherUserId)?.url || el.dataset.otherUserPic || null
             };
             openConversation(convId, { id: item.questionId, text: item.questionText, user_id: item.questionUserId, image_url: item.questionImageUrl || null }, cachedUser, item.iAmAsker === 'true');
         } else if (id.startsWith('question-')) {
@@ -1677,7 +1677,7 @@ function _buildFeedItemElementFromRow(item) {
                 id: item.otherUserId, name: item.otherUserName,
                 display_name: item.otherUserDisplay,
                 // current picture (saved copy / live-patched dataset), NOT the URL captured when this row was built
-                profile_picture_url: _picCache.get(item.otherUserId)?.url || el.dataset.otherUserPic || item.otherUserPic
+                profile_picture_url: _picCache.get(item.otherUserId)?.url || el.dataset.otherUserPic || null
             };
             openQuestionChat({ id: qId, text: item.questionText, user_id: item.questionUserId, image_url: item.questionImageUrl || null, users: cachedUser,
                 is_group: item.isGroup, group_id: item.groupId || null });
@@ -2564,6 +2564,7 @@ function _dbUpsertMessage(msg) {
     // Every message that lands on this device (realtime, backfill, my own sends) passes
     // through here — if the hold-preview for that conversation is open, feed it the message.
     try { if (typeof window._pvLiveMessage === 'function') window._pvLiveMessage(msg); } catch (_) {}
+    if (msg.text === '⭐ STAR') _markSuperstarSent(msg.conversation_id);   // a star exists in this conversation: remember it locally
     const binds = _msgToBinds(msg);
     const p = _dbRun(
         `INSERT OR IGNORE INTO messages
@@ -3255,29 +3256,17 @@ async function _initSuperstarButtonState(conversationId, iAmQuestionAsker) {
         }
     } catch (_) {}
 
-    // 2. Never checked (0 / no row) — ask the server, exactly once per conversation.
+    // 2. Never checked — look at this device's own messages. No server call: any star
+    // message that lands here (realtime, backfill, my own send) is marked in _dbUpsertMessage,
+    // and the send_superstar RPC refuses a second star on the server.
     try {
-        const { data: rows } = await supabase
-            .from('messages')
-            .select('id')
-            .eq('conversation_id', conversationId)
-            .eq('user_id', currentUser.id)
-            .eq('text', '⭐ STAR')
-            .limit(1);
-
-        const sent = Array.isArray(rows) && rows.length > 0;
-
-        if (sent) {
-            _markSuperstarSent(conversationId);     // 1 = checked, star sent
-        } else {
-            _markSuperstarChecked(conversationId);  // 2 = checked, zero stars
-        }
+        const _starRow = await _dbGet("SELECT 1 AS x FROM messages WHERE conversation_id = ? AND text = '⭐ STAR' LIMIT 1", [conversationId]);
+        const sent = !!_starRow;
+        if (sent) _markSuperstarSent(conversationId);
         if (currentChat?.conversationId === conversationId) {
             starBtn.style.display = sent ? 'none' : 'flex';
         }
-    } catch (_) {
-        // Server check failed — leave button visible; sendSuperstar has its own guard.
-    }
+    } catch (_) {}
 }
 
 
@@ -3384,12 +3373,7 @@ async function sendPresenceHeartbeat() {
     _lastPresenceStampAt = Date.now();   // stamp immediately so overlapping calls don't double-fire
     _startPresenceTicker();
     try {
-        const { error } = await supabase
-            .from('user_presence')
-            .upsert(
-                { user_id: currentUser.id, last_online: new Date().toISOString() },
-                { onConflict: 'user_id' }
-            );
+        const { error } = await supabase.rpc('mark_presence_online');
         if (error) _lastPresenceStampAt = prevStamp;   // failed — let the next tick retry
     } catch (_) {
         _lastPresenceStampAt = prevStamp;
@@ -3571,10 +3555,9 @@ else                            preview = `<svg width="16" height="16" viewBox="
 
     // NEW:
     const lastAt     = feedEl.dataset.lastAt;
-    const timeStr    = lastAt ? formatConvTime(lastAt, feedEl.dataset.isGroup === '1') : '';
+    const timeStr    = lastAt ? formatConvTime(lastAt, feedEl.dataset.isGroup === '1', feedEl.getAttribute('data-conversation-id')) : '';
     const timeAttr   = lastAt ? ` data-created-at="${lastAt}" data-is-conv="true"` : '';
-    const isFriendType = msgType === 'friend_request' || msgType === 'friend_accepted' || msgType === 'friend_declined';
-    const previewStr = (isBot || isFriendType || noGroupMsgYet) ? preview : `${senderLabel}: ${preview}`;
+    const previewStr = (isBot || noGroupMsgYet) ? preview : `${senderLabel}: ${preview}`;
 
     metaDiv.innerHTML = `<span class="msgnme">${previewStr}</span><span class="message-time-right"${timeAttr}>${timeStr}</span>`;
 
@@ -3766,9 +3749,10 @@ async function _dbDeleteFeedItemKeepVersion(convId) {
 
 // Delete a conversation's local messages. The conversations row carries this
 // conversation's feed cursors (conversation_feed_version / group_feed_version).
-// If either one is the newest on the device, the row is kept with ONLY those
-// version numbers (everything else reset); otherwise it is deleted outright.
-async function _dbDeleteConversationKeepVersion(rawConvId) {
+// If either one is the newest on the device, or keepRow is true (the user deleted it
+// from this device), the row is kept with ONLY those version numbers (everything else
+// reset); otherwise it is deleted outright.
+async function _dbDeleteConversationKeepVersion(rawConvId, keepRow = false) {
     await _dbRun('DELETE FROM messages WHERE conversation_id = ?', [rawConvId]).catch(() => {});
     let latest = false;
     try {
@@ -3779,7 +3763,7 @@ async function _dbDeleteConversationKeepVersion(rawConvId) {
             latest = (cv > 0 && cv >= cur.conversations) || (gv > 0 && gv >= cur.groups);
         }
     } catch (_) {}
-    if (!latest) {
+    if (!latest && !keepRow) {
         await _dbRun('DELETE FROM conversations WHERE id = ?', [rawConvId]).catch(() => {});
         return;
     }
@@ -4120,7 +4104,7 @@ body.light-mode .lp-pv-empty{color:rgba(60,60,67,.6)}
             const _goneV = await _dbDeleteConversationCompletely(rawConvId);
             ASKLY_LOG('DELETE', 'Deleted COMPLETELY, feed version', _goneV, 'registered as a hole:', rawConvId);
         } else {
-            await _dbDeleteConversationKeepVersion(rawConvId);
+            await _dbDeleteConversationKeepVersion(rawConvId, true);   // user delete: messages out, row ALWAYS kept (version only) so the server never re-sends it
         }
         
         // ── Purge every per-conversation in-memory cache ──
@@ -4831,10 +4815,17 @@ function _groupAvatarClass(isGroup) { return isGroup ? ' has-group-badge' : ''; 
 // Default picture for a group with no picture: a blue disc with a big
 // people icon (blue, to set groups apart from the purple person avatars).
 // Gradient is a CSS background on the <svg> (no gradient ids) so it renders even inside hidden nodes.
-var _GROUP_DEFAULT_AVATAR_HTML = '<svg class="group-default-avatar" viewBox="0 0 100 100" width="100%" height="100%" aria-label="Thread" style="display:block;border-radius:50%;background:linear-gradient(135deg,#6db0ff 0%,#2f7df6 50%,#1e4fd8 100%);"><g transform="translate(17 19) scale(2.75)" fill="#fff"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM8 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.2 4.2 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></g></svg>';
-function _setChatAvatarInitials(el, user) {
-    if (user?.isGroup) el.innerHTML = _GROUP_DEFAULT_AVATAR_HTML;
-    else el.innerHTML = getInitials(user?.name);
+var _GROUP_AVATAR_SRC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6db0ff"/><stop offset=".5" stop-color="#2f7df6"/><stop offset="1" stop-color="#1e4fd8"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><g transform="translate(17 19) scale(2.75)" fill="#fff"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM8 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05A4.2 4.2 0 0 1 17 16.5V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></g></svg>');
+var _GROUP_DEFAULT_AVATAR_HTML = '<img class="blank-avatar-img group-default-avatar" src="' + _GROUP_AVATAR_SRC + '" alt="Thread">';
+// Every avatar is ONE <img>. With no photo it shows the blank picture
+// (person) or the thread picture (group): no fallback divs/spans.
+function _setAvatarFallback(img, user) {
+    if (!img) return;
+    img.style.borderRadius = ''; img.style.background = ''; img.style.objectFit = '';
+    const box = img.closest && img.closest('.chat-avatar');
+    if (box) { box.style.background = ''; box.style.borderRadius = ''; box.style.border = ''; }
+    img.src = user?.isGroup ? _GROUP_AVATAR_SRC : _BLANK_AVATAR_SRC;
+    img.style.display = 'block';
 }
 // A question row is a group if it says so via either field.
 function _qIsGroup(q) { return !!(q && (q.is_thread || q.is_group)); }
@@ -5087,6 +5078,7 @@ function _groupNormalizeFetch(gid, rpcData) {
             _groupInfoCache.set(gid, { data: info, expiresAt: Date.now() + GROUP_INFO_CACHE_MS });
         }
         _groupApplyInfo(gid, info);
+        if (info.found !== false && info.is_member && info.expires_at) _setItemExpiry('conv-' + gid, info.expires_at, true);
     }
     let maxFeed = 0;
     {   // a rename I missed while away: apply the newest one
@@ -5129,6 +5121,7 @@ function _groupNormalizeFetch(gid, rpcData) {
     // it. Members only — opening a group without joining stores messages and
     // message versions, never the group feed version.
     if (maxFeed > 0 && _groupIsMember(gid)) _recordGroupFeedVersionIfStored(gid, maxFeed);
+    if (_groupIsMember(gid)) _expiryFromMessages(gid, messages);   // server expiry rides on the messages
     return { messages };
 }
 
@@ -5491,9 +5484,7 @@ function _groupPatchPicDom(gid, src) {
     const key = 'group-' + gid;
     if (currentChat?.conversationId === gid) {
         const hdr = document.getElementById('chatAvatarImg');
-        const hdrInit = document.getElementById('chatAvatarInitials');
         if (hdr) { hdr.dataset.uid = key; hdr.src = src; hdr.style.display = 'block'; }
-        if (hdrInit) hdrInit.style.display = 'none';
     }
     const screen = document.getElementById('profileViewScreen');
     const box = document.getElementById('threadInfoPic');
@@ -5658,10 +5649,8 @@ async function _threadPreviewStart(gid) {
     try {
         // The server hides blocked people from the history call, but a broadcast
         // is one message for all listeners, so I filter my own block list here.
-        const me = currentUser.id;
-        const { data } = await supabase.from('user_blocks').select('blocker_id, blocked_id')
-            .or(`blocker_id.eq.${me},blocked_id.eq.${me}`);
-        _threadPreviewBlocked = new Set((data || []).map(r => r.blocker_id === me ? r.blocked_id : r.blocker_id));
+        const { data } = await supabase.rpc('get_blocked_user_ids');
+        _threadPreviewBlocked = new Set(Array.isArray(data) ? data : []);
     } catch (_) { _threadPreviewBlocked = new Set(); }
     try { await supabase.realtime.setAuth(); } catch (_) {}   // private channel: token first
     if (!stillWanted()) return;
@@ -5792,6 +5781,7 @@ async function _groupFetchContext(gid, senderId) {
             p_sender_id: senderId
         });
         if (error) throw error;
+        if (data?.expires_at) _setItemExpiry('conv-' + gid, data.expires_at, true);
         return data || null;
     } catch (e) {
         ASKLY_LOG('FEED_SAVE_ERR', 'get_thread_context failed:', e.message);
@@ -7062,10 +7052,40 @@ const _BLANK_AVATAR_SRC = 'data:image/svg+xml,' + encodeURIComponent(
     '<stop offset="0" stop-color="#1d4ed8"/><stop offset=".45" stop-color="#4338ca"/><stop offset="1" stop-color="#7e22ce"/></linearGradient></defs>' +
     '<rect width="100" height="100" fill="url(#g)"/><circle cx="50" cy="33" r="21.7" fill="#fff"/>' +
     '<path d="M0 100c0-22.5 15.8-37.5 50-37.5S100 77.5 100 100z" fill="#fff"/></svg>');
-const _PERSON_ICON_SVG = '<img class="blank-avatar-img" src="' + _BLANK_AVATAR_SRC + '" alt="">';
 function _blankAvatarImg(uid, style) {
     return '<img class="blank-avatar-img" data-uid="' + escapeHtml(uid || '') + '" src="' + _BLANK_AVATAR_SRC + '" alt=""' + (style ? ' style="' + style + '"' : '') + '>';
 }
+
+// ── Broken-image safety net ───────────────────────────────────────────────────
+// Any <img> that fails to load (dead URL, revoked blob, offline) must never show
+// the browser's broken-image "?" icon. Avatars (people AND threads) fall back to
+// the real blank picture; every other broken image/icon is simply hidden.
+// Elements with their own inline onerror keep their own fallback behaviour.
+(function _brokenImageGuard() {
+    function isAvatarImg(img) {
+        if (img.hasAttribute('data-uid')) return true;
+        const p = img.parentElement;
+        const hay = (img.className || '') + ' ' + (img.id || '') + ' ' +
+                    ((p && p.className) || '') + ' ' + ((p && p.id) || '');
+        return /avatar|profilepic/i.test(String(hay));
+    }
+    document.addEventListener('error', function (e) {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG') return;
+        if (img.hasAttribute('onerror')) return;                 // has its own handler
+        const cur = img.getAttribute('src') || '';
+        if (cur === _BLANK_AVATAR_SRC || cur.indexOf('data:image/svg+xml') === 0) return; // never loop
+        img.setAttribute('alt', '');                             // no alt text either
+        const uid = img.getAttribute('data-uid') || '';
+        if (isAvatarImg(img) && !/\/icns\//.test(cur)) {
+            // Thread picture -> the thread picture; profile picture -> the blank profile picture
+            img.src = (uid.indexOf('group-') === 0) ? _GROUP_AVATAR_SRC : _BLANK_AVATAR_SRC;
+            img.style.display = '';
+        } else {
+            img.style.visibility = 'hidden';                     // any other broken image/icon: show nothing
+        }
+    }, true);                                                    // capture: <img> errors don't bubble
+})();
 
 const ASKLY_PIC_REMOVED = 'askly.removed';
 function _isPicRemoved(url) { return url === ASKLY_PIC_REMOVED; }
@@ -7214,6 +7234,10 @@ async function _clearPicEverywhere(userId) {
     if (cached?.blobUrl) { try { URL.revokeObjectURL(cached.blobUrl); } catch (_) {} }
     _picCache.delete(userId);
     _picFetching.delete(userId);
+    const _pp = _publicProfileCache.get(userId)?.data?.[0];
+    if (_pp) _pp.profile_picture_url = null;
+    const _gs = _groupSenderCache.get(userId);
+    if (_gs) _gs.profile_picture_url = null;
 
     // 1. SQLite — source of truth first, same as _updateOtherUserPicEverywhere.
     try {
@@ -7236,15 +7260,8 @@ async function _clearPicEverywhere(userId) {
         if (feedEl.dataset.otherUserPic) feedEl.dataset.otherUserPic = '';
     });
     document.querySelectorAll(`img[data-uid="${userId}"]`).forEach(el => {
-        const initials = el.parentElement?.querySelector(`[data-uid-initials="${userId}"]`);
-        if (initials) {            // img + fallback layout: show the fallback (it holds the blank picture)
-            el.removeAttribute('src');
-            el.style.display = 'none';
-            initials.style.display = '';
-        } else {                   // lone avatar <img>: swap it to the blank picture
-            el.src = _BLANK_AVATAR_SRC;
-            el.style.display = '';
-        }
+        el.src = _BLANK_AVATAR_SRC;   // every avatar is one <img>: a removal puts the blank picture back
+        el.style.display = '';
     });
 }
 
@@ -7465,8 +7482,6 @@ function _patchPicDomFromCache() {
         document.querySelectorAll(`img[data-uid="${userId}"]`).forEach(el => {
             if (el.src !== blobUrl) el.src = blobUrl;
             el.style.display = '';
-            const initials = el.parentElement?.querySelector(`[data-uid-initials="${userId}"]`);
-            if (initials) initials.style.display = 'none';
         });
     });
 }
@@ -7570,8 +7585,6 @@ async function _showOwnPicFromCache(userId) {
     if (img && cached?.blobUrl) {
         img.src = cached.blobUrl;
         img.style.display = 'block';
-        const initials = document.getElementById('headerProfilePicInitials');
-        if (initials) initials.style.display = 'none';
     }
 }
 
@@ -7617,9 +7630,6 @@ async function _fetchAndCachePic(userId, remoteUrl, preFetchedBlob = null) {
         document.querySelectorAll(`img[data-uid="${userId}"]`).forEach(el => {
             if (el.src !== blobUrl) el.src = blobUrl;
             el.style.display = '';
-            // Hide the sibling initials div if present (friends bar)
-            const initials = el.parentElement?.querySelector(`[data-uid-initials="${userId}"]`);
-            if (initials) initials.style.display = 'none';
         });
         const base64 = await new Promise(resolve => {
             const r = new FileReader();
@@ -8032,6 +8042,7 @@ async function _onDmInsert(payload) {
                         p_other_user_id: msg.user_id
                     });
                     fetchedCtx = ctx || null;
+                    if (ctx?.expires_at) _setItemExpiry('conv-' + msg.conversation_id, ctx.expires_at, true);
                     const u = ctx?.other_user;
                     if (u) {
                         cachedUser = u;
@@ -8102,7 +8113,7 @@ async function _onDmInsert(payload) {
                 }
                 // Update feed preview live so it's correct when user swipes back
                 _updateFeedItemPreview(conversationId, fullMsg);
-                supabase.from('messages').update({ is_read: true }).eq('id', fullMsg.id).then(() => {});
+                supabase.rpc('mark_message_read', { p_message_id: fullMsg.id }).then(() => {});
                 // The patch below runs before the row exists in SQLite (the upsert
                 // further down inserts it later), so it can't take effect on its
                 // own. Flagging the object itself makes that upsert write the row
@@ -8545,7 +8556,58 @@ async function _feedApplyChatFetchResult(conversationId, messages, allowPreview,
     await updateFeedForMessage({ ...newest, conversation_id: conversationId }, undefined, { placeByTime: true });
 }
 
+// ═══ SERVER EXPIRY (expires_at) ═══
+// The server owns every expiry date. We just save what it sends, per feed item,
+// and expire locally when the date passes. Keys match feed_items.conv_id:
+// 'question-<id>' / 'waiting-<id>' for questions, 'conv-<id>' for conversations
+// AND joined threads. Where we have no server date yet, the old guess is used.
+const _expiryMem = new Map();      // conv_id -> expiry in ms
+let _expiryReady = null;
+function _expiryEnsure() {
+    if (_expiryReady) return _expiryReady;
+    _expiryReady = (async () => {
+        await _dbRun('CREATE TABLE IF NOT EXISTS item_expiry (conv_id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)');
+        const rows = await _dbAll('SELECT conv_id, expires_at FROM item_expiry');
+        rows.forEach(r => { const v = Number(r.expires_at); if (v > 0 && !_expiryMem.has(r.conv_id)) _expiryMem.set(r.conv_id, v); });
+    })().catch(e => { _expiryReady = null; ASKLY_LOG('EXPIRY_ERR', e?.message); });
+    return _expiryReady;
+}
+// authoritative = the server told us the full current value (feed, context, send result).
+// Otherwise (a message that carried a new date) the date only ever moves forward.
+function _setItemExpiry(convId, value, authoritative = false) {
+    if (!convId || !value) return;
+    const ms = typeof value === 'number' ? value : Date.parse(value);
+    if (!(ms > 0)) return;
+    const prev = _expiryMem.get(convId) || 0;
+    if (prev === ms || (!authoritative && prev > ms)) return;
+    _expiryMem.set(convId, ms);
+    _expiryEnsure()
+        .then(() => _dbRun('INSERT INTO item_expiry (conv_id, expires_at) VALUES (?,?) ON CONFLICT(conv_id) DO UPDATE SET expires_at = excluded.expires_at', [convId, ms]))
+        .catch(() => {});
+}
+function _expiryMsFor(convId) {
+    if (!convId) return 0;
+    const v = _expiryMem.get(convId);
+    if (v) return v;
+    const m = /^(question|waiting)-(.+)$/.exec(convId);
+    return m ? (_expiryMem.get((m[1] === 'question' ? 'waiting-' : 'question-') + m[2]) || 0) : 0;
+}
+function _expiryFromObj(convId, obj) {
+    if (!convId || !obj || typeof obj !== 'object') return;
+    if (obj.expires_at)            _setItemExpiry(convId, obj.expires_at, true);
+    else if (obj.chat_expires_at)  _setItemExpiry(convId, obj.chat_expires_at, true);
+    else if (obj.new_expires_at)   _setItemExpiry(convId, obj.new_expires_at, false);
+}
+// Messages that returned from a fetch: the newest date any of them carries.
+function _expiryFromMessages(chatId, messages) {
+    if (!chatId || !Array.isArray(messages)) return;
+    let best = 0;
+    for (const m of messages) { const t = m && m.new_expires_at ? Date.parse(m.new_expires_at) : 0; if (t > best) best = t; }
+    if (best) _setItemExpiry('conv-' + chatId, best, false);
+}
+
 function _recordConversationFeedVersion(conversationId, feedVersion) {
+    if (conversationId) _expiryFromObj('conv-' + conversationId, feedVersion);
     const version = Number(
         typeof feedVersion === 'object'
             ? (feedVersion?.feed_version ?? feedVersion?.conversation_feed_version ?? feedVersion?.out_feed_version)
@@ -8559,6 +8621,7 @@ function _recordConversationFeedVersion(conversationId, feedVersion) {
 // group on its row in `conversations` (id = group id). Only call this for
 // groups I'm a member of — opening a group without joining must not store it.
 function _recordGroupFeedVersion(groupId, feedVersion) {
+    if (groupId) _expiryFromObj('conv-' + groupId, feedVersion);
     const version = Number(
         typeof feedVersion === 'object'
             ? (feedVersion?.feed_version ?? feedVersion?.conversation_feed_version)
@@ -8569,6 +8632,11 @@ function _recordGroupFeedVersion(groupId, feedVersion) {
 }
 
 function _recordQuestionFeedVersion(questionId, feedVersion) {
+    if (questionId && feedVersion && typeof feedVersion === 'object') {
+        _expiryFromObj('question-' + questionId, feedVersion);
+        _expiryFromObj('waiting-' + questionId, feedVersion);
+        if (feedVersion.thread_id && feedVersion.thread_expires_at) _setItemExpiry('conv-' + feedVersion.thread_id, feedVersion.thread_expires_at, true);
+    }
     const version = Number(
         typeof feedVersion === 'object'
             ? (feedVersion?.feed_version ?? feedVersion?.question_feed_version)
@@ -8717,9 +8785,7 @@ function _renderProfileFromLocal(local) {
     _refreshCoinsBalanceUI(local.coins || 0);
     _renderOwnInfoPreview(local);
     {
-        const bioPreviewEl = document.getElementById('bioPreview');
-        bioPreviewEl.dataset.fullBio = local.bio || '';
-        bioPreviewEl.textContent = local.bio || '-';
+        _renderOwnBio(local.bio);
     }
 
     if (local.customized !== undefined) {
@@ -8730,17 +8796,13 @@ function _renderProfileFromLocal(local) {
     displayGalleryPhotos();
 
     const avatar   = document.getElementById('settingsProfilePicDisplay');
-    const fallback = document.getElementById('settingsProfilePicFallback');
     if (local.profile_picture_base64) {
         avatar.src             = local.profile_picture_base64;
         avatar.dataset.uid     = currentUser.id;
-        avatar.style.display   = 'block';
-        fallback.style.display = 'none';
     } else {
-        avatar.style.display   = 'none';
-        fallback.style.display = 'flex';
-        fallback.innerHTML   = getInitials(local.name);
+        avatar.src             = _BLANK_AVATAR_SRC;
     }
+    avatar.style.display   = 'block';
 
     Object.assign(currentUser, {
         likes: local.likes, coins: local.coins || 0, bio: local.bio, age: local.age,
@@ -8862,7 +8924,7 @@ function _bindPinCopyButton() {
 function _profileShareHandler(ev) {
     const pin = _getSavedPin();
     if (!pin) { showToast('Your PIN is still loading. Try again in a moment.'); return; }
-    const url = 'https://www.asklyapp.xyz/profile.htm?pin=' + encodeURIComponent(pin);
+    const url = 'https://www.asklyapp.xyz/' + encodeURIComponent(pin);
     const text = 'Hey, check out my profile on Askly!' +
         '\n\nOr skip the link: open the Askly app and enter my PIN ' + pin + ' to chat with me.\n\n' +
         url;
@@ -9084,8 +9146,8 @@ async function loadCurrentUserData() {
 async function loadUserProfilePicture() {
     if (!currentUser) return;
     try {
-        const { data: userProfile } = await supabase.from('users').select('profile_picture_url, name, display_name').eq('id', currentUser.id).single();
-        if (userProfile) {
+        const { data: userProfile } = await supabase.rpc('get_my_profile', { p_user_id: currentUser.id });
+        if (userProfile && userProfile.id) {
             if (_isPicRemoved(userProfile.profile_picture_url)) userProfile.profile_picture_url = null;
             currentUser.profile_picture_url = userProfile.profile_picture_url;
             currentUser.name = userProfile.name;
@@ -9692,12 +9754,6 @@ function showSignupStep(step) {
     });
 }
 
-// Blank profiles show a person icon, never letters. Despite the old name this
-// returns an HTML string (an <svg>), so assign it with innerHTML and do NOT
-// run it through escapeHtml().
-function getInitials(_name) {
-    return _PERSON_ICON_SVG; // an <img> of the blank picture (HTML, not text)
-}
 
 // Names are shown as first name only ("Gabe Owners" -> "Gabe"), but the bot's
 // name is two words and must stay whole ("Askly Owl", not "Askly").
@@ -9885,21 +9941,26 @@ const _SRV_QUESTION_DELETE_MS = 9 * 24 * 60 * 60 * 1000;
 const _SRV_CONV_DELETE_MS     = 16 * 24 * 60 * 60 * 1000;
 const _SRV_THREAD_DELETE_MS   = 16 * 24 * 60 * 60 * 1000;
 
-function isQuestionExpired(dateStr) {
+function isQuestionExpired(dateStr, convId) {
+    const srv = _expiryMsFor(convId);
+    if (srv) return Date.now() >= srv;
     if (!dateStr) return false;
     return (Date.now() - parseUTCDate(dateStr).getTime()) >= _QUESTION_EXPIRE_MS;
 }
 
-function isConvExpired(lastActivityStr, isGroup = false) {
+function isConvExpired(lastActivityStr, isGroup = false, convId = null) {
+    const srv = _expiryMsFor(convId);
+    if (srv) return Date.now() >= srv;
     if (!lastActivityStr) return false;
     return (Date.now() - parseUTCDate(lastActivityStr).getTime()) >= (isGroup ? _THREAD_EXPIRE_MS : _CONV_EXPIRE_MS);
 }
 
-function formatQuestionTime(dateStr) {
+function formatQuestionTime(dateStr, convId = null) {
    const EXPIRE_DAYS = 7;
    const WARN_HOURS  = 30;
    const created    = parseUTCDate(dateStr);
-   const expiresAt  = new Date(created.getTime() + EXPIRE_DAYS * 86400000);
+   const srvExpiry  = _expiryMsFor(convId);
+   const expiresAt  = srvExpiry ? new Date(srvExpiry) : new Date(created.getTime() + EXPIRE_DAYS * 86400000);
    const msToExpiry = expiresAt - new Date();
    if (msToExpiry < WARN_HOURS * 3600000 && msToExpiry > 0) {
        return '<span class="expiry-warning">Expires Soon</span>';
@@ -9909,11 +9970,12 @@ function formatQuestionTime(dateStr) {
 
 // Formats a conversation's last-activity timestamp with a 14-day expiry warning.
 // Uses last_message_at as the base — every new message restarts the 14-day clock.
-function formatConvTime(lastActivityStr, isGroup = false) {
+function formatConvTime(lastActivityStr, isGroup = false, convId = null) {
     const EXPIRE_DAYS = isGroup ? 16 : 14;
     const WARN_HOURS  = 30;
     const lastActivity = parseUTCDate(lastActivityStr);
-    const expiresAt    = new Date(lastActivity.getTime() + EXPIRE_DAYS * 86400000);
+    const srvExpiry    = _expiryMsFor(convId);
+    const expiresAt    = srvExpiry ? new Date(srvExpiry) : new Date(lastActivity.getTime() + EXPIRE_DAYS * 86400000);
     const msToExpiry   = expiresAt - new Date();
     if (msToExpiry < WARN_HOURS * 3600000 && msToExpiry > 0) {
         return '<span class="expiry-warning">Expires Soon</span>';
@@ -10096,22 +10158,27 @@ async function purgeExpiredFeedItems() {
 
     try {
         await _initSQLite();
+        await _expiryEnsure();
 
+        // Server expiry date when we have one; the old guess only for rows without it.
         const expiredQuestions = await _dbAll(
-            `SELECT conv_id, question_id FROM feed_items
-             WHERE (conv_id LIKE 'question-%' OR conv_id LIKE 'waiting-%')
-               AND question_created_at IS NOT NULL
-               AND question_created_at < ?`,
-            [questionCutoff]
+            `SELECT f.conv_id AS conv_id, f.question_id AS question_id FROM feed_items f
+             LEFT JOIN item_expiry e ON e.conv_id = f.conv_id
+             WHERE (f.conv_id LIKE 'question-%' OR f.conv_id LIKE 'waiting-%')
+               AND ( (e.expires_at IS NOT NULL AND e.expires_at <= ?)
+                  OR (e.expires_at IS NULL AND f.question_created_at IS NOT NULL AND f.question_created_at < ?) )`,
+            [now, questionCutoff]
         );
         expiredQuestions.forEach(row => _purgeExpiredFeedItemById(row.conv_id, row.question_id));
 
         const expiredConvs = await _dbAll(
-            `SELECT conv_id, last_at, COALESCE(is_group, 0) AS g FROM feed_items
-             WHERE conv_id LIKE 'conv-%'
-               AND last_at IS NOT NULL
-               AND ((COALESCE(is_group, 0) = 0 AND last_at < ?) OR (COALESCE(is_group, 0) = 1 AND last_at < ?))`,
-            [convCutoff, threadCutoff]
+            `SELECT f.conv_id AS conv_id, f.last_at AS last_at, COALESCE(f.is_group, 0) AS g FROM feed_items f
+             LEFT JOIN item_expiry e ON e.conv_id = f.conv_id
+             WHERE f.conv_id LIKE 'conv-%'
+               AND f.last_at IS NOT NULL
+               AND ( (e.expires_at IS NOT NULL AND e.expires_at <= ?)
+                  OR (e.expires_at IS NULL AND ((COALESCE(f.is_group, 0) = 0 AND f.last_at < ?) OR (COALESCE(f.is_group, 0) = 1 AND f.last_at < ?))) )`,
+            [now, convCutoff, threadCutoff]
         );
         expiredConvs.forEach(row => _purgeExpiredConvFeedItemById(row.conv_id, Number(row.g) === 1, row.last_at));
 
@@ -10128,6 +10195,10 @@ async function purgeExpiredFeedItems() {
             [new Date(now).toISOString()]
         ));
 
+        // Expired dates are done with: drop them (disk and memory).
+        await _dbRun('DELETE FROM item_expiry WHERE expires_at <= ?', [now]);
+        for (const [k, v] of _expiryMem) if (v <= now) _expiryMem.delete(k);
+
         if (expiredQuestions.length || expiredConvs.length) {
             ASKLY_LOG('FEED_PURGE', `Expired ${expiredQuestions.length} question(s), ${expiredConvs.length} conv(s)/thread(s) — empty rows kept`);
         }
@@ -10143,7 +10214,8 @@ function startTimeTicker() {
         document.querySelectorAll('.message-time-right[data-created-at]').forEach(span => {
             const dateStr    = span.dataset.createdAt;
             const isQuestion = span.dataset.isQuestion === 'true';
-            if (isQuestion && isQuestionExpired(dateStr)) {
+            const _tickConvId = span.closest('.question-item')?.getAttribute('data-conversation-id') || null;
+            if (isQuestion && isQuestionExpired(dateStr, _tickConvId)) {
                 const feedEl = span.closest('.question-item');
                 if (feedEl) _purgeExpiredFeedItem(feedEl);
                 return;
@@ -10153,43 +10225,36 @@ function startTimeTicker() {
                 // Check feedEl.dataset.lastAt, not the span — it's the live source of
                 // truth updated by _updateFeedItemPreview on every send/receive.
                 const feedEl = span.closest('.question-item');
-                if (feedEl && isConvExpired(feedEl.dataset.lastAt, feedEl.dataset.isGroup === '1')) {
+                if (feedEl && isConvExpired(feedEl.dataset.lastAt, feedEl.dataset.isGroup === '1', _tickConvId)) {
                     _purgeExpiredConvFeedItem(feedEl);
                     return;
                 }
             }
-            span.innerHTML = isQuestion ? formatQuestionTime(dateStr) : isConv ? formatConvTime(dateStr, span.closest('.question-item')?.dataset.isGroup === '1') : formatTimeAgo(dateStr);
+            span.innerHTML = isQuestion ? formatQuestionTime(dateStr, _tickConvId) : isConv ? formatConvTime(dateStr, span.closest('.question-item')?.dataset.isGroup === '1', _tickConvId) : formatTimeAgo(dateStr);
         });
     };
     tick(); // run once immediately on load
+    _expiryEnsure().then(() => tick());   // again once the saved server expiry dates are loaded
     setInterval(tick, 60000);
     // Every 2 minutes: scan SQLite (not just what's painted) and expire anything due.
     if (!window._expirySweepTimer) window._expirySweepTimer = setInterval(() => { purgeExpiredFeedItems(); }, 2 * 60 * 1000);
 }
 
 function updateHeaderProfilePic() {
-    const img      = document.getElementById('headerProfilePicImg');
-    const initials = document.getElementById('headerProfilePicInitials');
-
+    const img = document.getElementById('headerProfilePicImg');
+    if (!img) return;
+    img.dataset.uid = currentUser?.id || '';
     if (currentUser?.profile_picture_url) {
         // Prefer the locally-cached blob URL so the avatar shows instantly from
-        // device without waiting for a network round-trip. Fall back to the
-        // remote URL only when the blob isn't cached yet.
+        // device without waiting for a network round-trip.
         const cached = _picCache.get(currentUser.id);
         img.src = (cached?.url === currentUser.profile_picture_url && cached?.blobUrl)
             ? cached.blobUrl
             : currentUser.profile_picture_url;
-        // Tag with data-uid so _fetchAndCachePic / _applyPicCacheToDom can
-        // patch this element once the blob is ready.
-        img.dataset.uid        = currentUser.id;
-        img.style.display      = 'block';
-        initials.style.display = 'none';
     } else {
-        img.style.display      = 'none';
-        initials.style.display = 'flex';
-        const userName = currentUser?.user_metadata?.full_name || currentUser?.email || '?';
-        initials.innerHTML   = getInitials(userName);
+        img.src = _BLANK_AVATAR_SRC;      // no photo: the one blank picture, same <img>
     }
+    img.style.display = 'block';
 }
 
 // ── Turnstile CAPTCHA (login) ────────────────────────────────────────────────
@@ -11018,10 +11083,7 @@ async function setQuestionVolume(level) {
 
    if (next === currentUser.active_groups) return;
 
-   const { error } = await supabase
-       .from('users')
-       .update({ active_groups: next })
-       .eq('id', currentUser.id);
+   const { error } = await supabase.rpc('set_active_groups', { p_value: next });
 
    if (error) { console.error('setQuestionVolume error:', error); return; }
 
@@ -11205,7 +11267,7 @@ function _updateFeedItemPreview(conversationId, msg) {
         const timeSpan = feedItem.querySelector('.message-time-right[data-is-conv="true"]');
         if (timeSpan) {
             timeSpan.dataset.createdAt = msg.created_at;
-            timeSpan.innerHTML = formatConvTime(msg.created_at); // force visual reset immediately
+            timeSpan.innerHTML = formatConvTime(msg.created_at, feedItem.dataset.isGroup === '1', feedItem.getAttribute('data-conversation-id')); // force visual reset immediately
         }
         // Also keep the element's lastAt in sync so saveFeedData persists correctly
         feedItem.dataset.lastAt = msg.created_at;
@@ -11284,6 +11346,7 @@ async function updateFeedForMessage(msg, prefetchedCtx, opts = {}) {
                 });
                 ctx = rpcResult.data;
                 error = rpcResult.error;
+                if (ctx?.expires_at) _setItemExpiry('conv-' + msg.conversation_id, ctx.expires_at, true);
             }
             if (error || !ctx) {
                 ASKLY_LOG('FEED_SAVE_ERR', 'Could not fetch missing conversation context for realtime message:', msg.conversation_id, error?.message);
@@ -12104,7 +12167,6 @@ async function addNewQuestionToFeed(question) {
         el.className = 'question-item';
         el.setAttribute('data-conversation-id', _qKey);
 
-        const initials = getInitials(user?.name);
         // Picture: cached under the poster's id for a normal question, under
         // 'group-<id>' for a group question (see _groupUser above) — so a group
         // picture is never saved as anyone's profile picture. The name sync is
@@ -12355,7 +12417,6 @@ async function addNewReplyConversationToFeed(msg, priorRow) {
     //    already has a waiting item painted). Only build a brand-new element
     //    when there's truly nothing local to reuse (rare — e.g. this device
     //    never rendered the waiting state for this question). ──
-    const initials  = getInitials(responder.name || responder.display_name);
     if (!isAsklyBot && responder.id) _syncPicUrl(responder.id, responder.profile_picture_url);
     const avatarHtml = isAsklyBot
         ? `<img src="/icns/mbot.JPG" alt="Askly Owl" style="width:100%;height:100%;object-fit:contain;border-radius:0;background:none;">`
@@ -12780,7 +12841,7 @@ function _buildFeedItemElement(item, el) {
                 <div class="question-text">${escapeHtml(q.text)}</div>
                 <div class="question-meta">
                     <span class="msgnme">${_qIsGroup(q) ? 'Thread' : escapeHtml(getUserName(user))}</span>
-                    <span class="message-time-right" data-created-at="${q.created_at}" data-is-question="true">${formatQuestionTime(q.created_at)}</span>
+                    <span class="message-time-right" data-created-at="${q.created_at}" data-is-question="true">${formatQuestionTime(q.created_at, 'question-' + q.id)}</span>
                 </div>
             </div>
             ${!openedQuestionIds.has(q.id) ? '<div class="question-indicator unopened">?</div>' : ''}`;
@@ -12849,7 +12910,7 @@ function _buildFeedItemElement(item, el) {
                 <div class="question-text">${escapeHtml(q.text)}</div>
                 <div class="question-meta">
                     <span class="msgnme">Your question</span>
-                    <span class="message-time-right" data-created-at="${q.created_at}" data-is-question="true">${formatQuestionTime(q.created_at)}</span>
+                    <span class="message-time-right" data-created-at="${q.created_at}" data-is-question="true">${formatQuestionTime(q.created_at, 'waiting-' + q.id)}</span>
                 </div>
             </div>`;
         _syncQuestionPhotoIcon(el, _qIsGroup(q) ? '' : (q.image_url || ''));
@@ -13103,13 +13164,9 @@ async function loadMySuperstars() {
 
 
         // Fetch from server and update count when available
-        const { data: user } = await supabase
-            .from('users')
-            .select('likes')
-            .eq('id', currentUser.id)
-            .single();
+        const { data: user } = await supabase.rpc('get_my_profile', { p_user_id: currentUser.id });
 
-        if (user !== null && user !== undefined) {
+        if (user && user.likes !== undefined) {
             renderSuperstarsUI(user.likes);
         }
     } catch (error) {
@@ -13238,8 +13295,6 @@ function _applyFreshProfileToChat(conversationId, otherUser, fresh) {
         if (_freshBlob && avatarImg) {
             avatarImg.src = _freshBlob;
             avatarImg.style.display = 'block';
-            const avatarInitials = document.getElementById('chatAvatarInitials');
-            if (avatarInitials) avatarInitials.style.display = 'none';
         }
     }
     return otherUser;
@@ -13375,7 +13430,6 @@ async function openConversation(conversationId, question, otherUser, iAmQuestion
     }
 
     const avatarImg = document.getElementById('chatAvatarImg');
-    const avatarInitials = document.getElementById('chatAvatarInitials');
     if (otherUser?.id === ASKLYBOT_ID) {
         avatarImg.dataset.uid = '';
         avatarImg.src = '/icns/mbot.JPG';
@@ -13383,7 +13437,6 @@ async function openConversation(conversationId, question, otherUser, iAmQuestion
         avatarImg.style.borderRadius = '0';
         avatarImg.style.background = 'none';
         avatarImg.style.objectFit = 'contain';
-        avatarInitials.style.display = 'none';
         if (avatarImg.closest('.chat-avatar')) {
             avatarImg.closest('.chat-avatar').style.background = 'none';
             avatarImg.closest('.chat-avatar').style.borderRadius = '0';
@@ -13399,16 +13452,13 @@ async function openConversation(conversationId, question, otherUser, iAmQuestion
         if (_cachedSrc) {
             avatarImg.src = _cachedSrc;
             avatarImg.style.display = 'block';
-            avatarInitials.style.display = 'none';
         } else {
-            // No blob yet — show initials; the img will be patched by _fetchAndCachePic
+            // No blob yet — show the blank picture; the img will be patched by _fetchAndCachePic
             // once _syncPicUrl (called from the RPC callback below) fetches the pic.
-            avatarImg.style.display = 'none';
-            avatarInitials.style.display = 'flex';
-            _setChatAvatarInitials(avatarInitials, otherUser);
+            _setAvatarFallback(avatarImg, otherUser);
             _ensurePicCached(otherUser.id).then(c => {
                 if (c && avatarImg.dataset.uid === otherUser.id) {
-                    avatarImg.src = c.blobUrl; avatarImg.style.display = 'block'; avatarInitials.style.display = 'none';
+                    avatarImg.src = c.blobUrl; avatarImg.style.display = 'block';
                 }
             });
         }
@@ -13422,9 +13472,7 @@ async function openConversation(conversationId, question, otherUser, iAmQuestion
         }
     } else {
         avatarImg.dataset.uid = '';
-        avatarImg.style.display = 'none';
-        avatarInitials.style.display = 'flex';
-        _setChatAvatarInitials(avatarInitials, otherUser);
+        _setAvatarFallback(avatarImg, otherUser);
     }
 
     document.getElementById('starBtn').style.display = 'none'; // hidden until _initSuperstarButtonState resolves
@@ -13512,8 +13560,6 @@ async function openQuestionChat(question) {
                     if (_freshBlob && avatarImg) {
                         avatarImg.src = _freshBlob;
                         avatarImg.style.display = 'block';
-                        const avatarInitials = document.getElementById('chatAvatarInitials');
-                        if (avatarInitials) avatarInitials.style.display = 'none';
                     }
                 }
             }).catch(() => {});
@@ -13545,29 +13591,23 @@ async function openQuestionChat(question) {
     document.getElementById('chatUserName').textContent = firstName2;
 
     const avatarImg = document.getElementById('chatAvatarImg');
-    const avatarInitials = document.getElementById('chatAvatarInitials');
     if (otherUser?.profile_picture_url) {
         avatarImg.dataset.uid = otherUser?.id || '';
         const _cachedSrc2 = _getPicSrc(otherUser.id, otherUser.profile_picture_url);
         if (_cachedSrc2) {
             avatarImg.src = _cachedSrc2;
             avatarImg.style.display = 'block';
-            avatarInitials.style.display = 'none';
         } else {
-            avatarImg.style.display = 'none';
-            avatarInitials.style.display = 'flex';
-            _setChatAvatarInitials(avatarInitials, otherUser);
+            _setAvatarFallback(avatarImg, otherUser);
             _ensurePicCached(otherUser.id).then(c => {
                 if (c && avatarImg.dataset.uid === otherUser.id) {
-                    avatarImg.src = c.blobUrl; avatarImg.style.display = 'block'; avatarInitials.style.display = 'none';
+                    avatarImg.src = c.blobUrl; avatarImg.style.display = 'block';
                 }
             });
         }
     } else {
         avatarImg.dataset.uid = '';
-        avatarImg.style.display = 'none';
-        avatarInitials.style.display = 'flex';
-        _setChatAvatarInitials(avatarInitials, otherUser);
+        _setAvatarFallback(avatarImg, otherUser);
     }
 
     const chatQuestion = document.getElementById('chatQuestion');
@@ -14291,15 +14331,15 @@ function showChatPanel() {
     applySwipeFx(1);   // start of the push = end state of the pop
     {
         const _openFx = fx;
-        const _a = animateSwipeFx(0, 260);   // 260ms, same as the panel slide
+        const _a = animateSwipeFx(0, 320);   // 320ms, must match the panel slide below
         if (_a) _a.onfinish = () => { if (fx === _openFx) endSwipeFx(); };
     }
 
 
-    _pxAnimate(chatPanel, '100%', '0', 260);
-    if (friendsBarScroll) _pxAnimate(friendsBarScroll, '0', '-30%', 260);
-    if (bottomNav) _pxAnimate(bottomNav, '0', '-30%', 260);
-    _getVisibleFeedItems().forEach(el => { el.dataset.px = '1'; _pxAnimate(el, '0', '-30%', 260); });
+    _pxAnimate(chatPanel, '100%', '0', 320);
+    if (friendsBarScroll) _pxAnimate(friendsBarScroll, '0', '-30%', 600);
+    if (bottomNav) _pxAnimate(bottomNav, '0', '-30%', 360);
+    _getVisibleFeedItems().forEach(el => { el.dataset.px = '1'; _pxAnimate(el, '0', '-30%', 600); });
 
     // Plays the close: chat slides out, everything behind slides back. Used by
     // BOTH the swipe and the back button (goBackToList), so they can't diverge.
@@ -14910,6 +14950,7 @@ async function loadConversationMessages(conversationId, question, isRefresh = fa
         let messages = _bare ? rpcData : rpcData?.messages;
         let _otherUserOt = _bare ? undefined : rpcData?.ot;
         let _iHaveLostMessages = _bare ? false : rpcData?.i_have_lost_messages;
+        if (!error && !_isGroupChat) _expiryFromMessages(conversationId, messages);   // server expiry rides on the messages
 
         // Header profile that came with the messages (p_include_profile).
         if (!error && !_bare && rpcData?.profile && !_isGroupChat) {
@@ -15128,48 +15169,20 @@ async function addRealtimeMessage(message, filterUserId, isTempMessage = false) 
     // Update feed IMMEDIATELY (optimistic)
     updateFeedForMessage(message);
     
-    // Fetch the full message with user relationship from database
-    try {
-        const { data: fullMessage, error } = await supabase
-            .from('messages')
-            .select('id, user_id, text, image_url, is_read, created_at, star_recipient_id, star_recipient_name, conversation_id, conversation_partner_id, message_type, metadata, replied_message_id, replied_message_text, conversation_feed_version, users(id, name, display_name, profile_picture_url)')
-            .eq('id', message.id)
-            .single();
-        
-        if (error) {
-            console.error('Error fetching message from DB:', error);
-            return;
-        }
-        _normalizePicPayload(fullMessage); // 'askly.removed' -> null + clear cached pic
-        
-        if (!fullMessage) {
-            console.warn('Message not found in database:', message.id);
-            return;
-        }
-        
-        // 🔥 REMOVED PRIVACY CHECK - Supabase RLS handles this now
-        // If we got the message back from Supabase, we're allowed to see it
-        
+    // The broadcast already carries the whole message — render it as given (no table read).
+    {
         const chatMessages = document.getElementById('chatMessages');
         const emptyState = chatMessages.querySelector('.empty-state');
         if (emptyState) emptyState.remove();
-        
-        maybeInsertDateSeparator(chatMessages, fullMessage.created_at, fullMessage.conversation_id);
-        const _fqP = fullMessage.metadata?.flagged_question || fullMessage.metadata?.flaggedQuestion;
-        if (_fqP && fullMessage.user_id !== currentUser?.id) {
-            _appendMsgBeforeStatusBubble(chatMessages, createFlaggedBubble(_fqP, fullMessage.created_at));
+        maybeInsertDateSeparator(chatMessages, message.created_at, message.conversation_id);
+        const _fq = message.metadata?.flagged_question || message.metadata?.flaggedQuestion;
+        if (_fq && message.user_id !== currentUser?.id) {
+            _appendMsgBeforeStatusBubble(chatMessages, createFlaggedBubble(_fq, message.created_at));
         }
-        const msgEl = createMessageElement(fullMessage);
-        _appendMsgBeforeStatusBubble(chatMessages, msgEl);
-        renderedMessageIds.add(fullMessage.id);
-        setTimeout(() => {
-            chatMessages.scrollTop = chatMessages.scrollHeight; // scroll to bottom
-        }, 50);
-        
+        _appendMsgBeforeStatusBubble(chatMessages, createMessageElement(message));
+        renderedMessageIds.add(message.id);
+        setTimeout(() => { chatMessages.scrollTop = chatMessages.scrollHeight; }, 50);
         updateFeedForMessage();
-        
-    } catch (error) {
-        console.error('Error fetching real-time message:', error);
     }
 }
 
@@ -16167,8 +16180,38 @@ function _cpvClampPan() {
 // bottom-left corner of the picture itself (TikTok-style) and hand over that
 // stamped copy. Your own photos are saved untouched.
 //
-// The logo is the app's SVG path drawn straight onto the canvas (Path2D), so
-// there is no image file to load and nothing that can taint the canvas.
+// The logo is the app icon as an inline SVG (a data: URI, so there is no file to
+// fetch and the canvas never gets tainted). If it can't be decoded for any reason,
+// the old green outline logo below is drawn instead so a save never fails.
+const _WM_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 60 800 800" width="1024" height="1024" role="img" aria-label="Profile">
+<defs>
+  <linearGradient id="us-fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4a50"/><stop offset="1" stop-color="#1e1e1e"/></linearGradient>
+  <linearGradient id="us-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f1f5"/><stop offset="1" stop-color="#9a9aa3"/></linearGradient>
+  <linearGradient id="us-bk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d9bff"/><stop offset="1" stop-color="#0f64c8"/></linearGradient>
+  <filter id="us-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity=".6"/></filter>
+  <linearGradient id="us-gl" gradientUnits="userSpaceOnUse" x1="430" y1="226" x2="430" y2="626"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e4e4ec"/><stop offset="1" stop-color="#9a9aa8"/></linearGradient>
+</defs>
+<path d="M440,210 H650 A200,200 0 0 1 850,410 V766 A34,34 0 0 1 816,800 H440 A200,200 0 0 1 240,600 V410 A200,200 0 0 1 440,210 Z" fill="url(#us-bk)"/>
+<path d="M310,120 H550 A200,200 0 0 1 750,320 V510 A200,200 0 0 1 550,710 H144 A34,34 0 0 1 110,676 V320 A200,200 0 0 1 310,120 Z" fill="url(#us-rim)" filter="url(#us-sh)"/>
+<path d="M312,144 H548 A178,178 0 0 1 726,322 V508 A178,178 0 0 1 548,686 H156 A22,22 0 0 1 134,664 V322 A178,178 0 0 1 312,144 Z" fill="url(#us-fr)"/>
+<g fill="url(#us-gl)">
+  <circle cx="430" cy="318" r="92"/>
+  <path d="M236 604 C236 488 318 438 430 438 C542 438 624 488 624 604 Q624 626 602 626 H258 Q236 626 236 604 Z"/>
+</g>
+</svg>`;
+let _wmLogoPromise = null;
+function _wmLoadLogo() {
+    if (!_wmLogoPromise) {
+        _wmLogoPromise = new Promise(resolve => {
+            const img = new Image();
+            img.onload  = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(_WM_LOGO_SVG);
+        });
+    }
+    return _wmLogoPromise;
+}
+// Fallback logo (old outline), used only if the icon above fails to load.
 const _WM_LOGO_PATH =
     'M 500,105 C 420,35 330,25 250,65 C 135,122 75,255 75,400 C 75,545 135,678 250,735 ' +
     'C 330,775 420,765 500,695 C 580,765 670,775 750,735 C 865,678 925,545 925,400 ' +
@@ -16198,6 +16241,7 @@ function _wmLoadBitmap(blob) {
 // Returns a NEW jpeg Blob: the photo with  [logo] @username  drawn on it.
 async function _wmWatermarkBlob(blob, username) {
     const src = await _wmLoadBitmap(blob);
+    const logoImg = await _wmLoadLogo();
     let w = src.naturalWidth || src.width;
     let h = src.naturalHeight || src.height;
     if (!w || !h) throw new Error('empty image');
@@ -16225,8 +16269,8 @@ async function _wmWatermarkBlob(blob, username) {
     // Everything is sized off the short side so the mark looks the same on any photo
     const base    = Math.min(w, h);
     const fontPx  = Math.max(16, Math.round(base * 0.035));
-    const iconH   = Math.round(fontPx * 1.6);
-    const iconW   = iconH * (_WM_LOGO_BOX.w / _WM_LOGO_BOX.h);
+    const iconH   = Math.round(fontPx * (logoImg ? 1.9 : 1.6));
+    const iconW   = logoImg ? iconH : iconH * (_WM_LOGO_BOX.w / _WM_LOGO_BOX.h);   // the app icon is square
     const gap     = Math.round(fontPx * 0.45);
     const margin  = Math.round(base * 0.04);
 
@@ -16252,15 +16296,20 @@ async function _wmWatermarkBlob(blob, username) {
 
     // Logo
     ctx.save();
-    const k = iconH / _WM_LOGO_BOX.h;
-    ctx.translate(x, yMid - iconH / 2);
-    ctx.scale(k, k);
-    ctx.translate(-_WM_LOGO_BOX.x, -_WM_LOGO_BOX.y);
-    ctx.strokeStyle = _WM_LOGO_COLOR;
-    ctx.lineWidth   = _WM_LOGO_STROKE;
-    ctx.lineJoin    = 'round';
-    ctx.lineCap     = 'round';
-    ctx.stroke(new Path2D(_WM_LOGO_PATH));
+    if (logoImg) {
+        ctx.shadowColor = 'rgba(0,0,0,0)';      // the icon already has its own soft shadow
+        ctx.drawImage(logoImg, x, yMid - iconH / 2, iconW, iconH);
+    } else {
+        const k = iconH / _WM_LOGO_BOX.h;
+        ctx.translate(x, yMid - iconH / 2);
+        ctx.scale(k, k);
+        ctx.translate(-_WM_LOGO_BOX.x, -_WM_LOGO_BOX.y);
+        ctx.strokeStyle = _WM_LOGO_COLOR;
+        ctx.lineWidth   = _WM_LOGO_STROKE;
+        ctx.lineJoin    = 'round';
+        ctx.lineCap     = 'round';
+        ctx.stroke(new Path2D(_WM_LOGO_PATH));
+    }
     ctx.restore();
 
     // Username
@@ -17322,9 +17371,7 @@ transform: translateX(-50%);
         _ensurePicCached(_introUid).then(c => {
             if (!c) return;
             const img = el.querySelector('img[data-uid]');
-            const ini = el.querySelector('[data-uid-initials]');
             if (img) { img.src = c.blobUrl; img.style.display = 'block'; }
-            if (ini) ini.style.display = 'none';
         }).catch(() => {});
     }
     return el;
@@ -17608,7 +17655,6 @@ function _createMessageElementBase(message) {
             : bubbleLineHtml;
     } else {
         const user = message.users;
-        const initials = getInitials(user?.name);
 
         let avatarHtml;
         if (user?.profile_picture_url) {
@@ -19217,6 +19263,7 @@ async function sendMessage() {
             if (row.conv_version) setLastVersion(conversationId, row.conv_version);
             tempMsg.conv_version = row.conv_version || 0;
             tempMsg.feed_version = row.feed_version || 0;
+            tempMsg.chat_expires_at = row.chat_expires_at || null;   // server's current expiry for this chat
             // Group sends: the server decides the final mentions (it also adds the author
             // of the message you swiped to reply to). Use its list so your own screen
             // shows the same "mentioned" label the other person sees.
@@ -19650,15 +19697,13 @@ async function _renderVoiceChatHero(userId, vcProfile) {
     const nameEl = document.getElementById('voiceChatName');
     const genderCountryEl = document.getElementById('voiceChatGenderCountryDisplay');
     const pic = document.getElementById('voiceChatPic');
-    const initials = document.getElementById('voiceChatInitials');
     if (pic) pic.dataset.uid = userId || '';   // lets the status-bar colour reader find the cached picture
 
     if (!userId || !currentUser || !supabase) {
         nameEl.textContent = 'User';
         genderCountryEl.textContent = '';
-        pic.style.display = 'none';
-        initials.style.display = 'flex';
-        initials.innerHTML = _PERSON_ICON_SVG;
+        pic.src = _BLANK_AVATAR_SRC;
+        pic.style.display = 'block';
         _applyVoiceChatHeroBackgroundImage(null);
         return;
     }
@@ -19682,12 +19727,10 @@ async function _renderVoiceChatHero(userId, vcProfile) {
     if (user.profile_picture_url) {
         pic.src = user.profile_picture_url;
         pic.style.display = 'block';
-        initials.style.display = 'none';
         _applyVoiceChatHeroBackgroundImage(user.profile_picture_url);
     } else {
-        pic.style.display = 'none';
-        initials.style.display = 'flex';
-        initials.innerHTML = getInitials(user.name);
+        pic.src = _BLANK_AVATAR_SRC;
+        pic.style.display = 'block';
         _applyVoiceChatHeroBackgroundImage(null);
     }
 }
@@ -19926,13 +19969,13 @@ function _vcSafeAreaBounds() {
 // home.html) so the mini window and the full call screen always match.
 function _vcPipInnerHTML() {
     const heroPic = document.getElementById('voiceChatPic');
-    const showPhoto = heroPic && heroPic.style.display !== 'none' && heroPic.src;
+    const showPhoto = heroPic && heroPic.src && heroPic.src !== _BLANK_AVATAR_SRC;
 
     return `
         <div class="_vc-pip-avatar">
             ${showPhoto
                 ? `<img class="_vc-pip-pic" src="${heroPic.src}" alt="">`
-                : `<div class="_vc-pip-initials">${_PERSON_ICON_SVG}</div>`}
+                : `<img class="_vc-pip-initials" src="${_BLANK_AVATAR_SRC}" alt="">`}
         </div>
         <div class="_vc-pip-actions">
             <button type="button" class="_vc-pip-bar _vc-pip-bar-mute" id="vcPipMuteBtn" aria-label="Mute" aria-pressed="false">
@@ -20305,13 +20348,9 @@ function _vcInitPipGestures(pip) {
 // Reads the call message's metadata fresh from the server (never trust a
 // locally cached copy here — the whole point is seeing the other side's write).
 async function _vcFetchSignalRow(messageId) {
-    const { data, error } = await supabase
-        .from('messages')
-        .select('metadata')
-        .eq('id', messageId)
-        .single();
+    const { data, error } = await supabase.rpc('get_call_signal', { p_message_id: messageId });
     if (error) throw error;
-    return data?.metadata || {};
+    return data || {};
 }
 
 // ── Lightweight polling via RPC ───────────────────────────────────────────
@@ -20726,21 +20765,7 @@ async function sendSuperstar() {
     let _starTempId = null; // the in-flight bubble, so every exit path can clean it up
 
     try {
-        // ── Guard 3: DB check (only reached when cache is cold) ───────────────
-        const { data: rows } = await supabase
-            .from('messages')
-            .select('id')
-            .eq('conversation_id', conversationId)
-            .eq('user_id', currentUser.id)
-            .eq('text', '⭐ STAR')
-            .limit(1);
-        
-        if (Array.isArray(rows) && rows.length > 0) {
-            // Star exists on the server — record it locally and hide button
-            _markSuperstarSent(conversationId);
-            return;
-        }
-        
+        // The server (send_superstar) refuses a second star; star_already_sent is handled below.
         // Get recipient name
         const responderName = getUserName(currentChat.otherUser);
         
@@ -21945,9 +21970,7 @@ async function removeMyProfilePicture() {
         [currentUser.id]
     ).catch(() => {});
     const img = document.getElementById('settingsProfilePicDisplay');
-    const fallback = document.getElementById('settingsProfilePicFallback');
-    if (img) { img.style.display = 'none'; img.removeAttribute('src'); }
-    if (fallback) { fallback.style.display = 'flex'; fallback.innerHTML = getInitials(currentUser.name); }
+    if (img) { img.src = _BLANK_AVATAR_SRC; img.style.display = 'block'; }
     updateHeaderProfilePic();
     showToast('Profile photo removed');
 }
@@ -22023,8 +22046,7 @@ async function saveBioChange() {
 
         {
             const bioPreviewEl = document.getElementById('bioPreview');
-            bioPreviewEl.dataset.fullBio = bio || '';
-            bioPreviewEl.textContent = bio || '-';
+            _renderOwnBio(bio);
 
             // WebKit's -webkit-line-clamp box doesn't always re-measure on a plain
             // textContent change when the text GROWS (shrinking reflows fine).
@@ -22996,6 +23018,99 @@ if (photos.length === 0) {
 // folded Duo / iPad the card is centred on the content and never goes near the rail.
 let _bioCard = null;
 
+// Your own bio on the Profile tab: exactly the same look as on other people's profiles
+// (max 2 lines, "… Read more" inline, tap to expand). Empty bio keeps a "-" placeholder so
+// there is still something to tap to edit it.
+function _renderOwnBio(bio) {
+    const el = document.getElementById('bioPreview');
+    if (!el) return;
+    const full = String(bio || '');
+    if (el._bioRO) { el._bioRO.disconnect(); el._bioRO = null; }
+    el.dataset.fullBio = full;               // the Edit Bio modal reads this
+    if (!full.trim()) {
+        el.classList.remove('bio-inline');
+        el.textContent = '-';
+        return;
+    }
+    setupInlineBio(el, full);
+}
+
+// ── Someone's bio, in place: shows at most 2 LINES (the bio's own Enter presses and blank
+// lines count as lines), cut exactly where the 2nd line runs out with "… Read more" right
+// after the last visible word. Tap it to expand the whole bio, "Read less" to fold it back.
+function setupInlineBio(bioEl, full) {
+    const MAX_LINES = 2;
+    full = String(full || '');
+    bioEl.dataset.fullBio = full;
+    bioEl.classList.add('bio-inline');
+    bioEl.classList.remove('collapsed', 'open');
+    if (bioEl._bioRO) { bioEl._bioRO.disconnect(); bioEl._bioRO = null; }
+
+    let expanded = false;
+    const mkBtn = (label) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'profile-bio-more';
+        b.textContent = label;
+        b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            try { _vmHaptic(); } catch (_) {}
+            expanded = !expanded;
+            paint();
+        });
+        return b;
+    };
+    // text + optional "… " + button, always via textContent (bios are untrusted)
+    const draw = (text, cut, label) => {
+        bioEl.textContent = '';
+        bioEl.appendChild(document.createTextNode(text + (cut ? '… ' : (label ? ' ' : ''))));
+        if (label) bioEl.appendChild(mkBtn(label));
+    };
+    const lineH = () => {
+        const cs = getComputedStyle(bioEl);
+        const lh = parseFloat(cs.lineHeight);
+        return Number.isFinite(lh) ? lh : parseFloat(cs.fontSize) * 1.6;
+    };
+    const fits = (h, lh) => h <= lh * MAX_LINES + 1;
+
+    function paint() {
+        if (expanded) { draw(full, false, 'Read less'); return; }
+        // Not laid out yet (hidden / detached): can't measure, show it all for now
+        if (!bioEl.clientWidth) { draw(full, false, ''); return; }
+        const lh = lineH();
+        draw(full, false, '');
+        if (fits(bioEl.scrollHeight, lh)) return;           // already ≤ 2 lines: no button
+
+        // Longest prefix that, followed by "… Read more", still fits on 2 lines
+        let lo = 0, hi = full.length;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            let end = mid;
+            const c = full.charCodeAt(end - 1);
+            if (c >= 0xD800 && c <= 0xDBFF) end--;           // don't split an emoji in half
+            draw(full.slice(0, end).replace(/\s+$/, ''), true, 'Read more');
+            if (fits(bioEl.scrollHeight, lh)) lo = mid; else hi = mid - 1;
+        }
+        let end = lo;
+        const c = full.charCodeAt(end - 1);
+        if (c >= 0xD800 && c <= 0xDBFF) end--;
+        draw(full.slice(0, end).replace(/\s+$/, ''), true, 'Read more');
+    }
+
+    paint();
+    requestAnimationFrame(() => { if (bioEl.isConnected && !expanded) paint(); });
+    // Re-fit when the width changes or their custom font finishes loading
+    try {
+        let lastW = bioEl.clientWidth;
+        bioEl._bioRO = new ResizeObserver(() => {
+            const w = bioEl.clientWidth;
+            if (w !== lastW) { lastW = w; if (!expanded) paint(); }
+        });
+        bioEl._bioRO.observe(bioEl);
+        document.fonts?.ready?.then(() => { if (bioEl.isConnected && !expanded) paint(); });
+    } catch (_) {}
+}
+
 function _bioCardCleanup(p) {
     try { p.wrap.style.visibility = ''; } catch (_) {}
     p.overlay.remove();
@@ -23886,16 +24001,7 @@ async function savePrivacySetting(field, value) {
             // Keep the real age/gender/country locally — display code checks the
             // hide_* flag, so un-hiding restores it without needing a resync.
         } else {
-            const { error } = await supabase
-                .from('users')
-                .update({ [field]: value })
-                .eq('id', currentUser.id);
-            if (error) {
-                console.error(`❌ Error saving ${field}:`, error);
-                alert(`Failed to save privacy setting: ${error.message}`);
-                throw error;
-            }
-            currentUser[field] = value;
+            throw new Error('Unknown privacy field: ' + field);
         }
 
         console.log(`✅ ${field} saved successfully! Value:`, value);
@@ -24129,19 +24235,14 @@ async function saveAgeChange() {
             throw new Error(ageError.message || 'Database update failed');
         }
 
-        // birthdate isn't a locked column, so it can still be written directly.
-        const { data, error } = await supabase
-            .from('users')
-            .update({ birthdate: birthdate })
-            .eq('id', currentUser.id)
-            .select();
+        const { data, error } = await supabase.rpc('set_my_birthdate', { p_birthdate: birthdate });
 
         if (error) {
             console.error('Supabase error:', error);
             throw new Error(error.message || 'Database update failed');
         }
 
-        if (!data || data.length === 0) {
+        if (!data) {
             throw new Error('No data returned from update');
         }
 
@@ -24328,6 +24429,7 @@ async function _wipeAllLocalData() {
         }
         _sqlPending.clear();
         _sqliteReady = null;
+        _expiryReady = null; _expiryMem.clear();   // saved server expiry dates live in the wiped DB
     } finally {
         // Give any rejected startup reads a moment to run their .catch()
         // handlers while the guard is still up, then lower it.
@@ -24696,16 +24798,12 @@ async function openProfileView(userId) {
         // profile's live preview).
         applyProfileTextStyleToElements(user.customized, document.getElementById('profileViewName'), bioEl);
 
+        document.getElementById('profileViewCard')?.classList.toggle('no-bio', !(user.bio && String(user.bio).trim()));
         bioEl.dataset.fullBio = bio;
-        // CSS handles the 2-line clamp; we just check if it actually overflowed
-        bioEl.textContent = bio;
-        bioEl.classList.add('collapsed');
-        expandBtn.style.display = 'none';
-        if (bioEl.scrollHeight > bioEl.clientHeight) {
-            expandBtn.textContent = 'Read more';
-            expandBtn.style.display = 'block';
-            expandBtn.onclick = toggleBioExpand;
-        }
+        // Max 2 lines (line breaks / blank lines count), cut off with an inline "Read more"
+        // that expands the bio in place. The old separate button stays hidden.
+        if (expandBtn) { expandBtn.style.display = 'none'; expandBtn.onclick = null; }
+        setupInlineBio(bioEl, bio);
 
         displayProfileGallery(user, userId);
         document.getElementById('profileViewStarsCount').textContent = formatCompactCount(user.likes || 0);
@@ -24719,19 +24817,15 @@ async function openProfileView(userId) {
         document.getElementById('profileViewGenderCountryDisplay').textContent = infoParts.join(', ') || '';
 
         const pic = document.getElementById('profileViewPic');
-        const initials = document.getElementById('profileViewInitials');
+        pic.dataset.uid = user.id || '';
+        pic.style.display = 'block';
 
         if (user.profile_picture_url) {
             pic.src = user.profile_picture_url;
-            pic.dataset.uid = user.id || '';
-            pic.style.display = 'block';
-            initials.style.display = 'none';
             _syncPicUrl(user.id, user.profile_picture_url);
             _applyProfileViewHeroBackgroundImage(user.profile_picture_url);
         } else {
-            pic.style.display = 'none';
-            initials.style.display = 'flex';
-            initials.innerHTML = getInitials(user.name);
+            pic.src = _BLANK_AVATAR_SRC;
             _applyProfileViewHeroBackgroundImage(null);
         }
 
@@ -24970,7 +25064,7 @@ function _applyProfileViewHeroBackgroundImage(src) {
 }
 
 function extractAndApplyHeroAccent(imgEl) {
-    if (!imgEl || !imgEl.src) return;
+    if (!imgEl || !imgEl.src || imgEl.src === _BLANK_AVATAR_SRC) return;
     _applyHeroBackgroundImage(imgEl.src);
 }
 
@@ -25614,7 +25708,12 @@ function _applyTextStyleToEl(el, color, font, weight) {
 
 function applyProfileTextStyle(style) {
     _applyTextStyleToEl(document.getElementById('settingsUsernameDisplay'), style.name_color, style.name_font, style.name_weight);
-    _applyTextStyleToEl(document.getElementById('bioPreview'), style.bio_color, style.bio_font, style.bio_weight);
+    const bioEl = document.getElementById('bioPreview');
+    _applyTextStyleToEl(bioEl, style.bio_color, style.bio_font, style.bio_weight);
+    // a different font/weight changes where line 2 ends, so re-cut the "Read more"
+    if (bioEl && bioEl.classList.contains('bio-inline') && bioEl.dataset.fullBio) {
+        setupInlineBio(bioEl, bioEl.dataset.fullBio);
+    }
 }
 
 // Renders another user's profile using the same encoded style string —
@@ -26918,7 +27017,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const img = document.getElementById('profilePictureImg');
                 img.src = e.target.result;
                 img.style.display = 'block';
-                document.getElementById('profileInitials').style.display = 'none';
             };
             reader.readAsDataURL(file);
         }
@@ -27497,7 +27595,6 @@ overlay.style.cssText = `
                         : profilePictureUrl;
                     _settingsAvatar.dataset.uid   = currentUser.id;
                     _settingsAvatar.style.display = 'block';
-                    document.getElementById('settingsProfilePicFallback').style.display = 'none';
                     console.log('✅ Profile picture saved automatically');
 
                     // _syncPicUrl above only touches user_pics/friends_bar — it
@@ -27932,7 +28029,6 @@ async function _loadProfileTabData() {
     // Show own PFP immediately — check RAM cache first, then fall through to
     // SQLite (same pattern as _showOwnPicFromCache) so it works offline/airplane mode.
     const avatar   = document.getElementById('settingsProfilePicDisplay');
-    const fallback = document.getElementById('settingsProfilePicFallback');
     if (currentUser?.id) {
         avatar.dataset.uid = currentUser.id;
         let _cached = _picCache.get(currentUser.id);
@@ -27953,7 +28049,6 @@ async function _loadProfileTabData() {
         if (_cached?.blobUrl) {
             avatar.src           = _cached.blobUrl;
             avatar.style.display = 'block';
-            fallback.style.display = 'none';
         }
     }
 
@@ -28597,14 +28692,10 @@ function _showReactionsSheet(messageId, reactions) {
         img.className = 'mention-avatar-img';
         img.dataset.uid = r.uid;             // later pic syncs patch this like every other avatar
         img.alt = '';
-        img.style.display = 'none';
-        const ini = document.createElement('span');
-        ini.className = 'mention-avatar-initials';
-        ini.dataset.uidInitials = r.uid;
-        ini.innerHTML = getInitials((mine ? _firstNameOf(currentUser) : '') || r.n || '?');
-        av.append(img, ini);
+        img.src = _BLANK_AVATAR_SRC;
+        av.append(img);
         _ensurePicCached(r.uid).then(c => {
-            if (c?.blobUrl) { img.src = c.blobUrl; img.style.display = 'block'; ini.style.display = 'none'; }
+            if (c?.blobUrl) { img.src = c.blobUrl; }
         }).catch(() => {});
 
         const who = document.createElement('span');
@@ -28889,11 +28980,7 @@ async function acceptFriendRequest(friendshipId) {
     _profileViewCache.clear(); // relationship is about to change
     if (!currentUser || !supabase) return;
     try {
-        const { data: friendship, error: fetchErr } = await supabase
-            .from('friendships')
-            .select('id, conversation_id, requester_id, addressee_id, metadata')
-            .eq('id', friendshipId)
-            .single();
+        const { data: friendship, error: fetchErr } = await supabase.rpc('get_friendship', { p_friendship_id: friendshipId });
 
         if (fetchErr || !friendship) return;
 
@@ -29172,15 +29259,11 @@ function _buildFriendBarItem(friend) {
 
     const name = (friend.user.name || friend.user.display_name || 'User').split(' ')[0];
     const shortName = name.length > 8 ? name.substring(0, 8) + '…' : name;
-    const initials = getInitials(friend.user.name || friend.user.display_name);
     const picUrl = friend.user.profile_picture_url || '';
     const picSrc = picUrl ? _getPicSrc(friend.user.id, picUrl) : '';
-    // Always render both the img (for the per-screen lookup to patch via data-uid) and the
-    // initials fallback. If no blob yet, img is hidden and initials show. Once the
-    // blob arrives, _fetchAndCachePic sets img.src and the onerror never fires.
-    const avatarHtml = picUrl
-        ? `<img src="${escapeHtml(picSrc)}" data-uid="${friend.user.id}" alt="${escapeHtml(shortName)}" class="friend-story-avatar-img" style="${picSrc ? '' : 'display:none'}" onerror="this.style.display='none'"><div class="friend-story-avatar-initials" data-uid-initials="${friend.user.id}" style="${picSrc ? 'display:none' : ''}">${initials}</div>`
-        : `<div class="friend-story-avatar-initials" data-uid-initials="${friend.user.id}">${initials}</div>`;
+    // One <img>: the photo when cached, otherwise the blank picture. _fetchAndCachePic
+    // swaps in the photo later via data-uid, and a removal swaps the blank one back.
+    const avatarHtml = `<img src="${escapeHtml(picSrc || _BLANK_AVATAR_SRC)}" data-uid="${friend.user.id}" alt="${escapeHtml(shortName)}" class="friend-story-avatar-img">`;
 
     // A friend's conversation is just a conversation — read its unread count
     // from the same global store everything else uses (backed by
@@ -29639,8 +29722,7 @@ async function openAddFriendModal() {
             ? person.profile_picture_url : null;
         const avatarHtml = picSrc
             ? `<img src="${picSrc}" data-uid="${person.id}" style="width:44px;height:44px;border-radius:50px;object-fit:cover;">`
-            : `<div style="width:44px;height:44px;border-radius:50px;background: var(--blank-avatar-bg);
-display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:600;flex-shrink:0;">${getInitials(fullName)}</div>`;
+            : `<img src="${_BLANK_AVATAR_SRC}" data-uid="${person.id}" alt="" style="width:44px;height:44px;border-radius:50px;object-fit:cover;flex-shrink:0;">`;
 
         const row = document.createElement('div');
         row.className = 'finder-row';
@@ -29709,7 +29791,6 @@ async function _buildAndPinFriendRequestFeedItem({ conversationId, otherUser, qu
     };
     await _dbUpsertFeedItem(newRow);
 
-    const initials = getInitials(responder.name || responder.display_name);
     if (!isAsklyBot && responder.id) _syncPicUrl(responder.id, responder.profile_picture_url);
     const avatarHtml = isAsklyBot
         ? `<img src="/icns/mbot.JPG" alt="Askly Owl" style="width:100%;height:100%;object-fit:contain;border-radius:0;background:none;">`
@@ -29794,6 +29875,7 @@ async function sendFriendRequestInConv(targetUserId, conversationId, btn) {
                     p_other_user_id: targetUserId
                 });
                 if (!convErr && ctx) {
+                    if (ctx.expires_at) _setItemExpiry('conv-' + conversationId, ctx.expires_at, true);
                     const ou = ctx.other_user || {};
                     const question = ctx.question || { id: null, text: '' };
                     await _buildAndPinFriendRequestFeedItem({
@@ -29883,10 +29965,7 @@ async function removeFriend(friendshipId, otherUserId) {
     try {
         // Hard delete. A DB trigger records a removal event for the other person,
         // so their feed drops the friend on next load (or instantly if online).
-        const { error } = await supabase
-            .from('friendships')
-            .delete()
-            .eq('id', friendshipId);
+        const { error } = await supabase.rpc('remove_friend', { p_friendship_id: friendshipId });
         if (error) throw error;
 
         showToast('Friend Removed');
@@ -29921,11 +30000,10 @@ function createFriendRequestMessageEl(message) {
     // remote URL, and never triggers a fetch. Opening a chat guarantees both
     // currentUser's and currentChat.otherUser's pics are already cached by
     // the time this card can render, so this is a pure local lookup.
-    const _avCss  = 'width:70px;height:70px;border-radius:50%;flex-shrink:0;overflow:hidden;position:relative;background:var(--blank-avatar-bg);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;border:2.5px solid rgba(255,255,255,0.15);';
-    const _imgCss = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;z-index:0;';
-    const _av = (uid, remoteUrl, ini) => {
+    const _avCss  = 'display:block;width:70px;height:70px;border-radius:50%;flex-shrink:0;object-fit:cover;border:2.5px solid rgba(255,255,255,0.15);';
+    const _av = (uid, remoteUrl) => {
         const src = remoteUrl ? _getPicSrc(uid, remoteUrl) : '';
-        return `<div style="${_avCss}"><span style="z-index:0;position:relative;">${ini}</span>${src ? `<img src="${src}" data-uid="${escapeHtml(uid)}" alt="" style="${_imgCss}" onerror="this.style.display='none'">` : ''}</div>`;
+        return `<img src="${escapeHtml(src || _BLANK_AVATAR_SRC)}" data-uid="${escapeHtml(uid)}" alt="" style="${_avCss}">`;
     };
 
     if (message.message_type === 'friend_request') {
@@ -29934,13 +30012,12 @@ function createFriendRequestMessageEl(message) {
         // against what's stored), not as something dropped directly into an <img src>.
         const _reqId  = metadata.requester_id || '';
         const _reqPic = (amAddressee ? currentChat?.otherUser?.profile_picture_url : currentUser?.profile_picture_url) || '';
-        const _reqIni = getInitials(amAddressee ? getUserName(currentChat?.otherUser) : getUserName(currentUser));
 
         if (amAddressee) {
             wrapper.innerHTML = `
                 <div class="friend-request-card" data-friendship-id="${friendshipId}">
                     <div style="display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
-                        ${_av(_reqId, _reqPic, _reqIni)}
+                        ${_av(_reqId, _reqPic)}
                     </div>
                     <div class="friend-request-card-icon"></div>
                     <div class="friend-request-card-text">Friend request received</div>
@@ -29953,7 +30030,7 @@ function createFriendRequestMessageEl(message) {
             wrapper.innerHTML = `
                 <div class="friend-request-card" data-friendship-id="${friendshipId}">
                     <div style="display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
-                        ${_av(_reqId, _reqPic, _reqIni)}
+                        ${_av(_reqId, _reqPic)}
                     </div>
                     <div class="friend-request-card-text">You sent a friend request</div>
                 </div>`;
@@ -29967,15 +30044,13 @@ function createFriendRequestMessageEl(message) {
         const _myPic  = currentUser?.profile_picture_url  || '';
         const _othPic = currentChat?.otherUser?.profile_picture_url || '';
 
-        const _myIni  = getInitials(getUserName(currentUser));
-        const _othIni = getInitials(getUserName(currentChat?.otherUser));
 
         wrapper.innerHTML = `
             <div class="friend-request-card friend-accepted-card" data-friendship-id="${friendshipId}">
                 <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px;">
-                    ${_av(_myId, _myPic, _myIni)}
+                    ${_av(_myId, _myPic)}
                     <div style="width:12px;height:1.5px;background:rgba(255,255,255,0.25);flex-shrink:0;border-radius:2px;"></div>
-                    ${_av(_othId, _othPic, _othIni)}
+                    ${_av(_othId, _othPic)}
                 </div>
                 <div class="friend-request-card-icon">🤝</div>
                 <div class="friend-request-card-text" style="color:#fff;">You are now friends!</div>
@@ -30097,12 +30172,8 @@ async function handleBlockUser() {
     closeProfileContextMenu();
     if (!profileViewUserId || !currentUser || !supabase) return;
 
-    const { data: existing } = await supabase
-        .from('user_blocks')
-        .select('blocker_id')
-        .eq('blocker_id', currentUser.id)
-        .eq('blocked_id', profileViewUserId)
-        .maybeSingle();
+    const { data: _rel } = await supabase.rpc('get_relationship_status', { p_current_user_id: currentUser.id, p_other_user_id: profileViewUserId });
+    const existing = !!_rel?.is_blocked;
 
     if (existing) {
         const confirmedUnblock = await showCustomConfirm('Unblock User', 'Unblock this user?');
@@ -31112,9 +31183,6 @@ const _NotifSound = (function () {
         d.textContent = t ?? '';
         return d.innerHTML;
     }
-    function _ini(n) {
-        return _PERSON_ICON_SVG;
-    }
 
     // Public entry point. If a banner is already showing (or we're in the
     // short gap between two), the new one queues up behind it instead of
@@ -31145,7 +31213,6 @@ const _NotifSound = (function () {
         const cfg    = _typeConfig[opts.type] || _typeConfig.message;
         const name   = (opts.name || 'Someone').substring(0, 30);
         const text   = (opts.text || '').substring(0, 60);
-        const inits  = _ini(name);
         const isBot  = opts.isAsklyBot || opts.senderId === (typeof ASKLYBOT_ID !== 'undefined' ? ASKLYBOT_ID : null);
 
         // Build avatar — img always present, falls back to initials via CSS z-index
@@ -31155,13 +31222,9 @@ const _NotifSound = (function () {
         const avatarHtml = isBot
             ? `<img src="/icns/mbot.JPG" alt="Askly Owl"
                     style="width:100%;height:100%;object-fit:contain;border-radius:0;background:none;">`
-            : `
-            <span style="position:relative;z-index:0;display:flex;width:100%;height:100%;">${inits}</span>
-            ${opts.avatarUrl
-                ? `<img src="${_esc(opts.avatarUrl)}" alt=""
-                        onerror="this.style.display='none'">`
-                : ''}
-        `;
+            : `<img src="${_esc(opts.avatarUrl || _BLANK_AVATAR_SRC)}" alt=""
+                    style="display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;"
+                    onerror="this.onerror=null;this.src='${_BLANK_AVATAR_SRC}'">`;
 
         const el = document.createElement('div');
         el.id = '_askly_nb';
@@ -31223,7 +31286,8 @@ async function updateAppBadge(count) {
 }
 
 
-document.querySelectorAll(".dragme").forEach(el => {
+// .btn-lg buttons no longer get the drag / press effect; every other .dragme element still does.
+document.querySelectorAll(".dragme:not(.btn-lg)").forEach(el => {
     let dragging = false;
     let rafId = null;
     
@@ -32065,18 +32129,14 @@ function _renderMentionPicker(list) {
         img.className = 'mention-avatar-img';
         img.dataset.uid = u.id;               // later pic syncs patch this like every other avatar
         img.alt = '';
-        img.style.display = 'none';
-        const ini = document.createElement('span');
-        ini.className = 'mention-avatar-initials';
-        ini.dataset.uidInitials = u.id;
-        ini.innerHTML = getInitials(u.name);
-        av.appendChild(img); av.appendChild(ini);
+        img.src = _BLANK_AVATAR_SRC;
+        av.appendChild(img);
         const nm = document.createElement('span');
         nm.className = 'mention-name';
         nm.textContent = u.name;
         b.appendChild(av); b.appendChild(nm);
         _ensurePicCached(u.id).then(c => {    // memory first, else one local SQLite row; never the network
-            if (c?.blobUrl) { img.src = c.blobUrl; img.style.display = 'block'; ini.style.display = 'none'; }
+            if (c?.blobUrl) { img.src = c.blobUrl; }
         }).catch(() => {});
         _keepKeyboardOnPress(b);              // if the keyboard is already up it stays; if not, it stays closed
         b.addEventListener('click', (e) => { e.stopPropagation(); _pickMention(u); });
@@ -32314,15 +32374,11 @@ function _showMentionedModal(message) {
         img.className = 'mention-avatar-img';
         img.dataset.uid = p.id;
         img.alt = '';
-        img.style.display = 'none';
-        const ini = document.createElement('span');
-        ini.className = 'mention-avatar-initials';
-        ini.dataset.uidInitials = p.id;
+        img.src = _BLANK_AVATAR_SRC;
         const _storedFirst = String(p.name || '').trim().split(' ')[0];
         const _liveFirst = p.id === me ? _firstNameOf(currentUser) : _firstNameOf(_groupSenderCache.get(p.id));
         const _showName = (n) => (p.id === me ? `${n} (you)` : n);
-        ini.innerHTML = getInitials(_liveFirst || _storedFirst);
-        av.appendChild(img); av.appendChild(ini);
+        av.appendChild(img);
         const nm = document.createElement('span');
         nm.className = 'mention-name';
         nm.textContent = _showName(_liveFirst || _storedFirst);
@@ -32330,14 +32386,14 @@ function _showMentionedModal(message) {
         if (!_liveFirst && p.id !== me) {
             _groupResolveSender(p.id).then(u => {
                 const n = _firstNameOf(u);
-                if (n && nm.isConnected) { nm.textContent = _showName(n); ini.innerHTML = getInitials(n); }
+                if (n && nm.isConnected) { nm.textContent = _showName(n); }
             }).catch(() => {});
         }
         row.appendChild(av); row.appendChild(nm);
         list.appendChild(row);
         // Picture from the local cache / SQLite only; initials until it resolves.
         _ensurePicCached(p.id).then(c => {
-            if (c?.blobUrl) { img.src = c.blobUrl; img.style.display = 'block'; ini.style.display = 'none'; }
+            if (c?.blobUrl) { img.src = c.blobUrl; }
         }).catch(() => {});
     });
     card.appendChild(h); card.appendChild(list);
@@ -34357,4 +34413,22 @@ document.addEventListener('contextmenu', (e) => {
     window.addEventListener('askly-native-back', function (e) {
         try { if (handleBack()) e.preventDefault(); } catch (_) {}
     });
+})();
+
+// ── Modal centring: middle of the WHOLE screen ───────────────────────────────────────────────────
+// iOS pushes the page down below the status bar, but the page still runs to the bottom edge of the
+// screen, so everything centred in the page sits lower than the screen's middle by half of that gap.
+// The gap is measured (full screen height minus page height), nothing is hard-coded. Published as
+// --modal-lift, which style.css uses to move the dialogs up.
+(function () {
+    function updateModalLift() {
+        var a = document.activeElement;
+        if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;   // keyboard open: page height is not the real one
+        var portrait = innerHeight >= innerWidth;
+        var full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+        var gap = Math.max(0, full - innerHeight);
+        document.documentElement.style.setProperty('--modal-lift', (gap / 2) + 'px');
+    }
+    updateModalLift();
+    ['resize', 'orientationchange', 'pageshow'].forEach(function (t) { window.addEventListener(t, updateModalLift); });
 })();

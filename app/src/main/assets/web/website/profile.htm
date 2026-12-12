@@ -53,10 +53,10 @@ body::-webkit-scrollbar{display:none}
 .profile-country-label:empty{display:none}
 
 .glass{background-color:color-mix(in srgb,var(--c-glass) 20%,transparent);backdrop-filter:blur(20px) saturate(var(--saturation));-webkit-backdrop-filter:blur(20px) saturate(var(--saturation));border:1px solid rgba(255,255,255,.2)}
-.profile-bio-wrap{width:100%;max-width:520px;padding:14px 16px;text-align:center;border-radius:23px;margin-bottom:0}
-.profile-bio-text{font-size:14px;color:rgba(255,255,255,.8);line-height:1.6;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-align:left;white-space:pre-wrap;word-break:break-word}
-.profile-bio-text.open{display:block;-webkit-line-clamp:unset}
-.profile-read-more{background:none;border:none;color:#a78bfa;font-size:14px;font-weight:600;cursor:pointer;padding:2px 0;margin-top:4px;display:none}
+.profile-bio-wrap{width:100%;max-width:520px;padding:14px 10px;text-align:center;border-radius:0;margin-bottom:0}
+.profile-bio-text{font-size:15px;font-weight:400;color:rgba(255,255,255,.85);line-height:1.6;margin:0;padding:0;text-align:left;display:block;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;overflow:visible}
+.profile-bio-more{background:none;border:none;padding:0;margin:0;font:inherit;font-weight:600;color:#a78bfa;cursor:pointer;display:inline;-webkit-tap-highlight-color:transparent}
+.profile-bio-more:active{opacity:.6}
 
 .profile-stats-row{display:flex;align-items:center;justify-content:center;gap:10vh;padding:10px;margin:20px 16px;width:calc(100% - 32px);max-width:520px;border-radius:23px;box-shadow:0 0 40px rgba(0,0,0,.25),0 0 16px rgba(0,0,0,.2),0 0 4px rgba(0,0,0,.15),inset 0 0 2px rgba(255,255,255,.6)}
 .profile-stat-item{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1}
@@ -79,8 +79,18 @@ body::-webkit-scrollbar{display:none}
 #loading .msg{color:rgba(255,255,255,.6);font-size:15px;text-align:center;padding:0 24px}
 #ts{display:flex;justify-content:center}
 
+/* Profile card: stats + bio in ONE pill; no bio -> stats pill only */
+.profile-card{width:100%;max-width:520px;box-sizing:border-box;padding:14px 10px;border-radius:23px;margin-bottom:0px;box-shadow:0 0 40px rgba(0,0,0,.25),0 0 16px rgba(0,0,0,.2),0 0 4px rgba(0,0,0,.15),inset 0 0 2px rgba(255,255,255,.6)}
+.profile-card .profile-stats-row,.profile-card .profile-bio-wrap{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:none;box-shadow:none}
+.profile-card .profile-stats-row{gap:0;padding:0;margin:0;width:100%;max-width:none}
+.profile-card .profile-stat-item+.profile-stat-item{border-left:1px solid rgba(255,255,255,.2)}
+.profile-card .pstat-value{font-size:20px;font-weight:800}
+.profile-card .pstat-label{color:rgba(255,255,255,.8)}
+.profile-card .profile-bio-wrap{padding:14px 0 0;margin-top:14px;max-width:none;border-top:1px solid rgba(255,255,255,.18)}
+.profile-card.no-bio .profile-bio-wrap{display:none}
+
 @media (prefers-color-scheme: light){
-  .profile-bio-wrap,.profile-stats-row,.profile-gallery-wrap{background-color:color-mix(in srgb,var(--c-light) 30%,transparent)}
+  .profile-card,.profile-gallery-wrap{background-color:color-mix(in srgb,var(--c-light) 30%,transparent)}
 }
 </style></head>
 <body>
@@ -100,15 +110,16 @@ body::-webkit-scrollbar{display:none}
       <div class="settings-hero-info">
         <p id="pName" class="profile-display-name"></p>
         <p id="pInfo" class="profile-country-label"></p>
-        <div class="profile-bio-wrap glass" id="bioWrap">
-          <p id="pBio" class="profile-bio-text"></p>
-          <button id="more" class="profile-read-more" type="button">Read more</button>
-        </div>
-      </div>
-    </div>
-    <div class="profile-stats-row glass">
+        <div class="profile-card glass no-bio" id="pCard">
+        <div class="profile-stats-row glass">
       <div class="profile-stat-item"><span class="pstat-value" id="pStars">0</span><span class="pstat-label">Sstars</span></div>
       <div class="profile-stat-item"><span class="pstat-value" id="pStreak">0</span><span class="pstat-label">Streak</span></div>
+    </div>
+        <div class="profile-bio-wrap glass" id="bioWrap">
+          <p id="pBio" class="profile-bio-text"></p>
+        </div>
+        </div>
+      </div>
     </div>
     <div class="profile-gallery-wrap glass" id="gallery">
       <div class="profile-gallery-header"><span class="profile-gallery-title">Gallery</span></div>
@@ -180,6 +191,60 @@ function fail(msg){
   $('loadMsg').textContent=msg;
 }
 
+// ── port of the app's setupInlineBio ──
+function setupInlineBio(bioEl,full){
+  var MAX_LINES=2;
+  full=String(full||'');
+  bioEl.dataset.fullBio=full;
+  bioEl.classList.add('bio-inline');
+  if(bioEl._bioRO){bioEl._bioRO.disconnect();bioEl._bioRO=null}
+  var expanded=false;
+  function mkBtn(label){
+    var b=document.createElement('button');
+    b.type='button';b.className='profile-bio-more';b.textContent=label;
+    b.addEventListener('click',function(e){e.stopPropagation();expanded=!expanded;paint()});
+    return b;
+  }
+  function draw(text,cut,label){
+    bioEl.textContent='';
+    bioEl.appendChild(document.createTextNode(text+(cut?'… ':(label?' ':''))));
+    if(label)bioEl.appendChild(mkBtn(label));
+  }
+  function lineH(){
+    var cs=getComputedStyle(bioEl),lh=parseFloat(cs.lineHeight);
+    return isFinite(lh)?lh:parseFloat(cs.fontSize)*1.6;
+  }
+  function fits(h,lh){return h<=lh*MAX_LINES+1}
+  function paint(){
+    if(expanded){draw(full,false,'Read less');return}
+    if(!bioEl.clientWidth){draw(full,false,'');return}
+    var lh=lineH();
+    draw(full,false,'');
+    if(fits(bioEl.scrollHeight,lh))return;
+    var lo=0,hi=full.length;
+    while(lo<hi){
+      var mid=(lo+hi+1)>>1,end=mid,c=full.charCodeAt(end-1);
+      if(c>=0xD800&&c<=0xDBFF)end--;
+      draw(full.slice(0,end).replace(/\s+$/,''),true,'Read more');
+      if(fits(bioEl.scrollHeight,lh))lo=mid;else hi=mid-1;
+    }
+    var end2=lo,c2=full.charCodeAt(end2-1);
+    if(c2>=0xD800&&c2<=0xDBFF)end2--;
+    draw(full.slice(0,end2).replace(/\s+$/,''),true,'Read more');
+  }
+  paint();
+  requestAnimationFrame(function(){if(bioEl.isConnected&&!expanded)paint()});
+  try{
+    var lastW=bioEl.clientWidth;
+    bioEl._bioRO=new ResizeObserver(function(){
+      var w=bioEl.clientWidth;
+      if(w!==lastW){lastW=w;if(!expanded)paint()}
+    });
+    bioEl._bioRO.observe(bioEl);
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(bioEl.isConnected&&!expanded)paint()});
+  }catch(e){}
+}
+
 function render(u){
   try{console.log('profile data:',u)}catch(e){}
   var st=style(u.customized);
@@ -191,9 +256,10 @@ function render(u){
     applyStyle($('pName'),st.name_color,st.name_font,st.name_weight);
   });
 
-  var bioEl=$('pBio');
+  var bioEl=$('pBio'),bioFull='';
   step(function(){
-    bioEl.textContent=u.bio||'No bio yet';
+    bioFull=u.bio||'';
+    $('pCard').classList.toggle('no-bio',!(u.bio&&String(u.bio).trim()));
     applyStyle(bioEl,st.bio_color,st.bio_font,st.bio_weight);
   });
 
@@ -237,13 +303,8 @@ function render(u){
   $('screen').style.visibility='visible';
   stopLoading();
 
-  // "Read more" only when the bio really overflows 3 lines
-  step(function(){
-    if(bioEl.scrollHeight>bioEl.clientHeight+1){
-      var b=$('more');b.style.display='block';
-      b.onclick=function(){var open=bioEl.classList.toggle('open');b.textContent=open?'Read less':'Read more'};
-    }
-  });
+  // same as the app: max 2 lines, cut with an inline "… Read more"; tap to expand, "Read less" to fold
+  step(function(){setupInlineBio(bioEl,bioFull)});
 }
 
 $('photos').addEventListener('click',function(e){
