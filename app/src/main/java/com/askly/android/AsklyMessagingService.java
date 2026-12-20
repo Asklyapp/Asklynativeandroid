@@ -19,7 +19,7 @@ import java.util.Map;
  * Receives pushes sent by the notify-worker (as FCM "data" messages) and shows
  * them. Mirrors the service worker's push handler used on iOS:
  *  - nothing is shown while the app is open and visible
- *  - every notification uses the same tag, so a new one replaces the previous
+ *  - every notification gets its own id, so they stack instead of replacing each other
  *  - tapping it opens the app
  */
 public class AsklyMessagingService extends FirebaseMessagingService {
@@ -63,7 +63,9 @@ public class AsklyMessagingService extends FirebaseMessagingService {
                 .build();
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.notify(TAG, 1, n);
+        // Unique id per push (the old fixed id 1 made each new message replace the previous one).
+        int id = (int) (System.currentTimeMillis() & 0x7fffffff);
+        nm.notify(TAG, id, n);
     }
 
     static void ensureChannel(Context c) {

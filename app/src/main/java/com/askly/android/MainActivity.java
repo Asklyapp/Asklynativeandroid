@@ -1286,10 +1286,13 @@ public class MainActivity extends Activity implements AppController.Listener {
         // The REAL insets decide, not the settings: some phones (Xiaomi, Huawei, Samsung "hide bar")
         // report 3-button mode while the bar is hidden / swiped away, which used to leave a black
         // strip at the bottom. No visible buttons => nothing is reserved at all.
-        // Trust what the system really reports (works on One UI, Xiaomi, Huawei, Pixel...). The bar
-        // counts as shown when ANY source sees it; only when every source says "hidden" we reserve 0.
-        if (fullscreen || !navBarShown(insets)) navBottom = 0;
-        else navBottom = Math.max(navBottom, extraNavBottom(insets, imeBottom <= navBottom));
+        if (!navButtonsVisible(insets, imeBottom)) {
+            navBottom = 0;
+            // Fallback for phones that under-report (some One UI / OEM builds): the guesses above
+            // said "no bar", but the screen really is taller than the app area. Never in gesture mode.
+            if (!fullscreen && navMode() != 2) navBottom = displayDiffBottom();
+        }
+        else if (!fullscreen) navBottom = Math.max(navBottom, extraNavBottom(insets, imeBottom <= navBottom));
         // The web view now runs under the navigation bar (full screen). The app does NOT draw a
         // bottom bar; it reports the sizes and the page reserves the space itself (see
         // --native-nav-bottom). The keyboard opens OVER the view: covered = its height from the
@@ -1337,7 +1340,6 @@ public class MainActivity extends Activity implements AppController.Listener {
             best = Math.max(best, insets.getInsets(WindowInsets.Type.tappableElement()).bottom);
         }
         best = Math.max(best, threeButtonNavHeight());
-        best = Math.max(best, displayDiffBottom());
         if (keyboardClosed && root != null && root.getHeight() > 0) {
             try {
                 android.graphics.Rect r = new android.graphics.Rect();
@@ -1366,20 +1368,21 @@ public class MainActivity extends Activity implements AppController.Listener {
         }
     }
 
-    /** True while any navigation bar (buttons or gesture pill) takes space at the bottom. */
+    /** True only while the on-screen back/home/recents buttons are really showing. */
     @SuppressWarnings("deprecation")
-    private boolean navBarShown(WindowInsets insets) {
+    private boolean navButtonsVisible(WindowInsets insets, int imeBottom) {
+        if (navMode() == 2) return false;                       // gesture navigation
         if (Build.VERSION.SDK_INT >= 30) {
-            if (insets.isVisible(WindowInsets.Type.navigationBars())) return true;
-            if (insets.getInsets(WindowInsets.Type.systemBars()).bottom > 0) return true;
-        } else {
-            if (insets.getStableInsetBottom() > 0) return true;
+            if (!insets.isVisible(WindowInsets.Type.navigationBars())) return false;   // swiped away / hidden
+            // Gesture pill or hidden bar: nothing tappable at the bottom.
+            return insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0;
         }
-        // Some OEM builds under-report: compare the full display with the app's usable area.
-        return displayDiffBottom() > 0;
+        // Android 8-10: the system inset is 0 when the bar is hidden (and no keyboard is open).
+        if (imeBottom == 0) return false;
+        return !isGestureNav(insets);
     }
 
-    /** Real display height minus the app's usable height = the bottom navigation bar (portrait). */
+    /** Real display height minus the app's usable height = a visible bottom navigation bar (portrait). */
     @SuppressWarnings("deprecation")
     private int displayDiffBottom() {
         try {
