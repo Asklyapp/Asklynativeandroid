@@ -145,6 +145,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         navColor = prefs.getInt("navColor", Color.BLACK);
 
         setupWindow();
+        clearOldWebCacheOnNewVersion();
         buildUi();
         setContentView(root);
         applyBars(statusColor, navColor, null, null, false);
@@ -423,6 +424,7 @@ public class MainActivity extends Activity implements AppController.Listener {
         public void onPageFinished(WebView v, String url) {
             currentUrl = url == null ? "" : url;
             injectBridgeFallback(url);
+            if (isAppOrigin(url)) verifyOldCaches();
             lastSig = null;
             if (root != null) root.post(new Runnable() { public void run() { root.requestApplyInsets(); } });
         }
@@ -1037,9 +1039,71 @@ public class MainActivity extends Activity implements AppController.Listener {
         });
     }
 
+    private boolean verifyCachesPending = false;
+
+    /**
+     * First launch of a new app version: delete the old web files cache from disk BEFORE the web view
+     * exists, so the new files load on the very first page - no reload. Logins/chats (cookies, local
+     * storage, IndexedDB) are not touched. Any folder layout is found by name, and a safety check
+     * after the page loads (verifyOldCaches) makes sure no old service worker / cache survived.
+     */
+    @SuppressWarnings("deprecation")
+    private void clearOldWebCacheOnNewVersion() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            int cur = (int) (Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode);
+            if (prefs.getInt("cache_version_code", -1) == cur) return;
+            verifyCachesPending = true;
+            java.io.File[] dirs = new java.io.File(getApplicationInfo().dataDir).listFiles();
+            if (dirs != null) {
+                for (java.io.File d : dirs) {
+                    if (d.isDirectory() && d.getName().startsWith("app_webview")) purgeCacheDirs(d, 0);
+                }
+            }
+            deleteRecursive(new java.io.File(getCacheDir(), "WebView"));
+            prefs.edit().putInt("cache_version_code", cur).apply();
+        } catch (Exception e) {
+            Log.w(TAG, "cache clear failed: " + e);
+        }
+    }
+
+    private void purgeCacheDirs(java.io.File dir, int depth) {
+        if (depth > 4) return;
+        java.io.File[] kids = dir.listFiles();
+        if (kids == null) return;
+        for (java.io.File f : kids) {
+            if (!f.isDirectory()) continue;
+            String n = f.getName();
+            if (n.equals("Cache") || n.equals("Code Cache") || n.equals("Service Worker") || n.equals("GPUCache")) deleteRecursive(f);
+            else purgeCacheDirs(f, depth + 1);
+        }
+    }
+
+    /**
+     * Safety net, new version only: if an old service worker or cache somehow survived, remove it and
+     * reload once so the new files are used. Normally finds nothing, so there is no reload.
+     */
+    private void verifyOldCaches() {
+        if (!verifyCachesPending || webView == null) return;
+        verifyCachesPending = false;
+        webView.evaluateJavascript("(async function(){try{var n=0;"
+                + "if(navigator.serviceWorker){var r=await navigator.serviceWorker.getRegistrations();for(var x of r){await x.unregister();n++}}"
+                + "if(window.caches){var k=await caches.keys();for(var c of k){await caches.delete(c);n++}}"
+                + "if(n>0&&!sessionStorage.getItem('__swpurged')){sessionStorage.setItem('__swpurged','1');location.reload()}"
+                + "}catch(e){}})()", null);
+    }
+
+    private static void deleteRecursive(java.io.File f) {
+        if (f == null || !f.exists()) return;
+        java.io.File[] kids = f.listFiles();
+        if (kids != null) for (java.io.File k : kids) deleteRecursive(k);
+        f.delete();
+    }
+
     private void tryLoad() {
         if (entryPath == null || webView == null) return;
         if (!pageLoaded || forceReload) {
+            if (verifyCachesPending) webView.clearCache(true);
             webView.loadUrl(appOrigin() + entryPath);
             pageLoaded = true;
         }

@@ -624,11 +624,6 @@ body.light-mode .auth-login-brand .auth-brand-wordmark {
 }
 
 
-.readable{
-    padding: 10px;
-    border-radius: 30px;
-    margin-bottom: 22px;
-}
 .auth-login-panel {
     position: relative;
     z-index: 1;
@@ -645,38 +640,190 @@ body.light-mode .auth-login-panel {
     background: #adadc9;
 }
 
-.auth-panel-title {
-    font-size: 22px;
-    font-weight: 700;
-    color: #000;
+.auth-login-panel .auth-panel-title {
+    font-size: 26px;
     text-align: center;
-    margin: 0 0 0 0;
-    letter-spacing: -0.3px;
+    margin: 0 0 6px 0;
 }
 
-body:not(.light-mode) .auth-panel-title {
-    color: #ffffff;
+/* Full-screen login pages (Enter username / Enter password), opened from the intro's Continue */
+.auth-login-flow {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    background: #000;
+    animation: authFlowIn 0.28s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.auth-login-panel .auth-input{
-    
-    color: #007aff !important;
+body.light-mode .auth-login-flow {
+    background: #fff;
 }
 
-body:not(.light-mode) .auth-login-panel .auth-input {
-    background: rgba(139, 92, 246, 0.1);
-    border-color: rgba(139, 92, 246, 0.25);
+@keyframes authFlowIn {
+    from { opacity: 0; transform: translateX(28px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.auth-flow-back {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: 12px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+}
+
+body.light-mode .auth-flow-back {
+    color: #161823;
+}
+
+.auth-flow-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 116px) 30px 0;
+}
+
+.auth-flow-footer {
+    padding: 12px 30px calc(env(safe-area-inset-bottom, 0px) + 18px);
+}
+
+.auth-flow-field {
+    position: relative;
+}
+
+.auth-flow-clear {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    margin-top: -11px;
+    border: none;
+    border-radius: 50%;
+    background: #5b5b5b;
+    color: #1c1c1c;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+body.light-mode .auth-flow-clear {
+    background: #b9b9bd;
     color: #fff;
 }
 
-body.light-mode .auth-login-panel .auth-input {
-    background: #f2f2f7;
-    border-color: rgba(0, 0, 0, 0.1);
-    color: #1a0a2e;
+.auth-flow-field.has-value .auth-flow-clear {
+    display: flex;
 }
 
-body.light-mode .auth-login-panel .auth-input::placeholder {
-    color: #9ca3af;
+.auth-panel-title,
+.auth-signup-screen .auth-step-title {
+    font-size: 34px;
+    line-height: 1.1;
+    font-weight: 800;
+    color: #fff;
+    text-align: left;
+    margin: 0 0 24px 0;
+    letter-spacing: -0.8px;
+}
+
+body.light-mode .auth-panel-title,
+body.light-mode .auth-signup-screen .auth-step-title {
+    color: #161823;
+}
+
+/* Inputs / hint / links / button inside the login pages */
+.login-step .auth-input,
+.auth-signup-screen .auth-input,
+.auth-signup-screen .auth-select {
+    height: 46px;
+    margin: 0;
+    padding: 0 48px 0 16px;
+    border: none;
+    border-radius: 12px;
+    background-color: #232323;
+    color: #fff;
+    font-size: 17px;
+    caret-color: #fe2c55;
+    box-shadow: none;
+}
+
+.login-step .auth-input:focus,
+.auth-signup-screen .auth-input:focus,
+.auth-signup-screen .auth-select:focus {
+    background-color: #232323;
+    box-shadow: none;
+}
+
+body.light-mode .login-step .auth-input,
+body.light-mode .login-step .auth-input:focus {
+    background: #f1f1f2;
+    color: #161823;
+}
+
+.login-step .auth-step-sub,
+.auth-signup-screen .auth-step-sub {
+    text-align: left;
+    line-height: 1.45;
+    margin: 16px 0 0 0;
+}
+
+.login-step .auth-step-sub strong,
+.auth-signup-screen .auth-step-sub strong {
+    color: #fff;
+}
+
+body.light-mode .login-step .auth-step-sub strong,
+body.light-mode .auth-signup-screen .auth-step-sub strong {
+    color: #161823;
+}
+
+.login-step .auth-switch-text {
+    text-align: left;
+    margin-top: 10px;
+}
+
+.login-step .auth-switch-text a,
+.auth-signup-screen .auth-switch-text a {
+    color: #4ea4f6;
+}
+
+.login-step .btn-auth-primary,
+.auth-signup-screen .btn-auth-primary {
+    height: 46px;
+    padding: 0;
+    margin: 0;
+    border-radius: 12px;
+    background: #fe2c55;
+    box-shadow: none;
+    letter-spacing: 0;
+}
+
+.login-step .btn-auth-primary:disabled,
+.auth-signup-screen .btn-auth-primary:disabled {
+    opacity: 1;
+    background: #5c0f21;
+    color: rgba(255, 255, 255, 0.35);
+    cursor: default;
+}
+
+body.light-mode .login-step .btn-auth-primary:disabled,
+body.light-mode .auth-signup-screen .btn-auth-primary:disabled {
+    background: #ffc9d3;
+    color: rgba(255, 255, 255, 0.85);
 }
 
 body.light-mode .auth-login-panel .auth-switch-text {
@@ -706,7 +853,7 @@ body.light-mode .auth-login-panel .auth-switch-text a {
 }
 
 body.light-mode .auth-signup-screen {
-    background: #f5f5f7;
+    background: #fff;
 }
 
 body:not(.light-mode) .auth-signup-screen {
@@ -717,14 +864,146 @@ body:not(.light-mode) .auth-signup-screen {
     flex: 1;
     display: flex;
     flex-direction: column;
-    padding: 150px 24px 48px;
+    padding: calc(env(safe-area-inset-top, 0px) + 116px) 30px calc(env(safe-area-inset-bottom, 0px) + 18px);
     overflow-y: auto;
 }
 
-/* Same 8px nudge the Request New Recovery Key modal gives its progress dots
-   (.nrk-body .auth-progress), so all three wizards line up identically. */
-.signup-content .auth-progress {
-    margin-top: 8px;
+/* New look: just a back arrow at the top. No progress dots, no centred title, no forward chevron
+   (the pink Continue button at the bottom does that; the hidden chevron is still clicked by the code). */
+.signup-content .auth-progress,
+.auth-signup-screen .btnlgnone,
+#signupTopNext,
+#forgotTopNext {
+    display: none;
+}
+
+/* Back arrow: bare, same as the login pages (no glass circle, no gradient header) */
+.auth-signup-screen .modal-header {
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    padding: 0 12px;
+    background: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    animation: none;
+}
+
+.auth-signup-screen .modal-header .btn-lg {
+    width: 44px !important;
+    height: 44px !important;
+    margin: 0;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: #fff;
+}
+
+body.light-mode .auth-signup-screen .modal-header .btn-lg {
+    color: #161823;
+}
+
+.auth-signup-screen .modal-header .btn-lg svg {
+    width: 28px;
+    height: 28px;
+}
+
+/* Each step is a full-height column: image, title, field, hint, then the button pinned to the bottom.
+   !important + :not(display:none) because the code shows steps with an inline display:block. */
+.signup-step:not([style*="display:none"]):not([style*="display: none"]),
+.forgot-step:not([style*="display:none"]):not([style*="display: none"]) {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.signup-step > *,
+.forgot-step > * {
+    order: 2;
+}
+
+.signup-step > :is(.step-emoji, .auth-spinner),
+.forgot-step > :is(.step-emoji, .auth-spinner, .forgot-success-icon) {
+    order: 0;
+}
+
+/* the step icon sits in the top bar, centred between the back arrow and the right edge */
+.auth-signup-screen .step-emoji {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 22px);
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    line-height: 0;
+}
+
+.auth-signup-screen .step-emoji :is(img, object) {
+    display: block;
+    width: 40px !important;
+    height: 40px !important;
+}
+
+.auth-signup-screen .auth-step-title {
+    order: 1;
+    margin: 0;
+}
+
+/* hint sits UNDER the field, like the reference */
+.auth-signup-screen .auth-step-sub {
+    order: 3;
+}
+
+#signupInterests .auth-step-sub,
+#signupStep7 .auth-step-sub,
+#signupRecoveryKey .auth-step-sub {
+    order: 1;
+}
+
+.signup-step > :is(.auth-input, .auth-select, .date-selects, .license-row, .gender-cards),
+.forgot-step > .auth-input {
+    margin-top: 24px;
+}
+
+/* the Continue button the code hides (.signup-step-hidden-btn) is the bottom button now */
+.signup-step > .signup-step-hidden-btn.auth-btn-row {
+    display: flex !important;
+}
+
+.signup-step > .signup-step-hidden-btn.btn-auth-primary {
+    display: block !important;
+}
+
+.signup-step > :is(.auth-btn-row, .btn-auth-primary),
+.forgot-step > .btn-auth-primary {
+    order: 9;
+    margin-top: auto !important;   /* beats the inline margin on #forgotDoneBtn */
+}
+
+.signup-step .auth-btn-row .btn-auth-secondary {
+    display: none;
+}
+
+#signupStep0 .auth-switch-text {
+    order: 8;
+    margin-top: auto;
+}
+
+#signupStep0 .auth-switch-text + .btn-auth-primary {
+    margin-top: 16px;
+}
+
+.auth-signup-screen .btn-auth-secondary {
+    height: 46px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: #232323;
+    color: #fff;
+}
+
+body.light-mode .auth-signup-screen .btn-auth-secondary {
+    background: #f1f1f2;
+    color: #161823;
 }
 
 .signup-step-hidden-btn {
@@ -808,6 +1087,46 @@ body:not(.light-mode) .auth-signup-screen {
     visibility: hidden;
 }
 
+#forgotForm:has(
+    #forgotChecking:not([style*="display:none"]):not([style*="display: none"]),
+    #forgotDone:not([style*="display:none"]):not([style*="display: none"])
+) #forgotNextBtn {
+    display: none;
+}
+
+/* "Verify you're human" opens in its own modal, only when Cloudflare needs an interaction.
+   Closed = invisible and out of the layout (still rendered, so the check can run in the background). */
+.turnstile-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+.turnstile-modal::before {
+    content: "Verify you're human";
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+.turnstile-modal.turnstile-modal-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
 .signup-error {
     position: fixed;
     bottom: 20px;
@@ -818,29 +1137,30 @@ body:not(.light-mode) .auth-signup-screen {
     z-index: 10;
 }
 
-body.light-mode .auth-signup-screen .auth-step-title {
-    color: #1a0a2e;
-}
-
 body.light-mode .auth-signup-screen .auth-step-sub {
-    color: rgba(26, 10, 46, 0.55);
+    color: rgba(22, 24, 35, 0.5);
 }
 
 body.light-mode .auth-signup-screen .auth-input,
-body.light-mode .auth-signup-screen .auth-select {
-    background: rgba(255, 255, 255, 0.7);
-    border-color: rgba(26, 10, 46, 0.15);
-    color: #1a0a2e;
+body.light-mode .auth-signup-screen .auth-input:focus,
+body.light-mode .auth-signup-screen .auth-select,
+body.light-mode .auth-signup-screen .auth-select:focus {
+    background-color: #f1f1f2;
+    color: #161823;
 }
 
 body.light-mode .auth-signup-screen .auth-input::placeholder {
-    color: rgba(26, 10, 46, 0.4);
+    color: rgba(22, 24, 35, 0.5);
 }
 
 body.light-mode .auth-signup-screen .gender-card {
-    background: rgba(255, 255, 255, 0.6);
-    border-color: rgba(26, 10, 46, 0.15);
-    color: #1a0a2e;
+    background: #f1f1f2;
+    color: #161823;
+}
+
+body.light-mode .auth-signup-screen .gender-card:active {
+    background: #fe2c55;
+    color: #fff;
 }
 
 body.light-mode .auth-signup-screen .auth-switch-text {
@@ -848,7 +1168,7 @@ body.light-mode .auth-signup-screen .auth-switch-text {
 }
 
 body.light-mode .auth-signup-screen .auth-switch-text a {
-    color: #5b21b6;
+    color: #1a73e8;
 }
 
 @keyframes floatGradient {
@@ -923,13 +1243,6 @@ body.light-mode .auth-signup-screen .auth-switch-text a {
     font-weight: 400;
 }
 
-.nnn{
-    
-    
-  margin: 0 0 0 0 !important;
-  
-    
-}
 /* Step emoji icon */
 .step-emoji {
     font-size: 42px;
@@ -944,7 +1257,7 @@ body.light-mode .auth-signup-screen .auth-switch-text a {
     padding: 16px 18px;
     margin-bottom: 14px;
     border: 1.5px solid rgba(139, 92, 246, 0.2);
-    border-radius: 16px;
+    border-radius: 40px;
     font-size: 16px;
     transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     background: rgba(139, 92, 246, 0.07);
@@ -1006,7 +1319,7 @@ body.light-mode .auth-signup-screen .auth-switch-text a {
     width: 100%;
     padding: 17px;
     border: none;
-    border-radius: 16px;
+    border-radius: 40px;
     font-size: 16px;
     font-weight: 700;
     cursor: pointer;
@@ -1210,12 +1523,13 @@ body.light-mode .auth-signup-screen .auth-switch-text a {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 16px 20px;
-    border: 1.5px solid rgba(139, 92, 246, 0.22);
-    border-radius: 16px;
-    background: rgba(139, 92, 246, 0.07);
+    height: 56px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 12px;
+    background: #232323;
     color: #fff;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
@@ -1223,16 +1537,21 @@ body.light-mode .auth-signup-screen .auth-switch-text a {
 }
 
 .gender-card:hover, .gender-card:active {
-    background: rgba(139, 92, 246, 0.18);
-    border-color: #8b5cf6;
+    background: #fe2c55;
+    color: #fff;
     transform: scale(0.99);
 }
 
 .gender-card-icon {
-    font-size: 20px;
-    width: 28px;
-    text-align: center;
-    color: #a78bfa;
+    display: flex;
+    width: 26px;
+    height: 26px;
+    color: currentColor;
+}
+
+.gender-card-icon svg {
+    width: 100%;
+    height: 100%;
 }
 
 /* Profile upload */
@@ -1314,8 +1633,14 @@ body.light-mode .chat-date-separator .chat-date-separator-pill {
     margin-bottom: 24px;
 }
 
-/* Login step */
-.login-step { width: 100%; }
+/* Login step: a full-screen page (Enter username / Enter password) */
+.login-step {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
 
 .error-message {
     color: #f87171;
@@ -1955,7 +2280,7 @@ body.sort-open #xf-items {
     padding-bottom: 140px !important;
 }
 
-body.light-mode .tab-screen { background: #f5f5f7; }
+body.light-mode .tab-screen, body.light-mode .tab-screen .modal-body { background: #ffffff !important; }
 
 /* Settings screen: slim title where the old header used to be */
 .tab-screen-titlebar {
@@ -1976,7 +2301,7 @@ body.light-mode .tab-screen { background: #f5f5f7; }
     font-weight: 700;
 }
 body.light-mode .tab-screen-titlebar {
-    background: linear-gradient(to bottom, rgba(245,245,247,0.95), transparent);
+    background: linear-gradient(to bottom, rgba(255,255,255,0.95), transparent);
 }
 body.light-mode .tab-screen-titlebar h2 { color: #1d1d1f; }
 
@@ -1989,9 +2314,8 @@ body.light-mode .tab-screen-titlebar h2 { color: #1d1d1f; }
     
     flex: 1;
     overflow-y: auto;
-    border-radius: 40px 40px 0 0;
     scrollbar-width: thin;
-    background: #1c1c1e !important;
+    background: #000000 !important;
     scrollbar-color: rgba(139, 92, 246, 0.2) transparent;
     overscroll-behavior: contain;
     will-change: transform !important; 
@@ -6321,14 +6645,13 @@ body.light-mode .auth-switch-text a {
 }
 
 body.light-mode .gender-card {
-    border-color: rgba(0, 0, 0, 0.15);
-    background: #f5f5f7;
-    color: #1d1d1f;
+    background: #f1f1f2;
+    color: #161823;
 }
 
 body.light-mode .gender-card:hover {
-    background: rgba(139, 92, 246, 0.1);
-    border-color: #8b5cf6;
+    background: #fe2c55;
+    color: #fff;
 }
 
 body.light-mode .verify-message {
@@ -6357,7 +6680,7 @@ body.light-mode .settings-info {
 
 /* App Screen Light Mode */
 body.light-mode #appScreen {
-    background: #f5f5f7;
+    background: #ffffff;
 }
 
 body.light-mode #appScreen::before {
@@ -6402,7 +6725,7 @@ body.light-mode .superstar-badge {
 
 /* Feed Light Mode */
 body.light-mode .feed-container {
-    background: #f5f5f7;
+    background: #ffffff;
 }
 
 body.light-mode .ask-section {
@@ -6441,7 +6764,7 @@ body.light-mode .feed-tab.active {
 }
 
 body.light-mode .feed-list {
-    background: #f5f5f7;
+    background: #ffffff;
 }
 
 /* Question Items Light Mode */
@@ -6575,7 +6898,7 @@ background: linear-gradient(to top, rgba(0, 0, 0, 0.9), transparent);
 
 /* Chat Screen Light Mode */
 body.light-mode .chat-panel {
-    background: #f5f5f7 !important;
+    background: #ffffff !important;
 }
 
 body.light-mode .cp-sheet {
@@ -6718,7 +7041,7 @@ body.light-mode .btn-star:hover {
 
 /* Modal Screens Light Mode */
 body.light-mode .modal-screen {
-    background: #f5f5f7;
+    background: #ffffff;
 }
 
 body.light-mode .modal-header {
@@ -6735,7 +7058,7 @@ body.light-mode .modal-header h2 {
 }
 
 body.light-mode .modal-body {
-    background: #f5f5f7;
+    background: #ffffff;
 }
 
 
@@ -6775,7 +7098,7 @@ body.light-mode .btn-attach:hover {
 
 /* Settings Light Mode */
 body.light-mode .settings-body {
-    background: #f5f5f7 !important;
+    background: #ffffff !important;
 }
 
 body.light-mode .settings-profile-section {
@@ -7163,7 +7486,7 @@ body.light-mode .update-btn-cancel:hover {
 }
 
 body.light-mode .questions-container{
-    background: rgba(0, 0, 0, 0.1) !important;
+    background: #ffffff !important;
     
 }
 
@@ -7670,7 +7993,9 @@ body:has(.story-upload-modal) .open-feed-btn {
 
 body:has(.custom-alert-modal) #appScreen,
 body:has(.custom-alert-modal) .modal-body,
-body:has(.custom-alert-modal) .btn-lg{
+body:has(.custom-alert-modal) .auth-signup-screen,
+body:has(.custom-alert-modal) .btn-lg,
+body.signup-turnstile-verifying .auth-signup-screen{
     
    touch-action: none;
    pointer-events: none;
@@ -10239,8 +10564,8 @@ body.light-mode #nrkNewKeyBox { background: #f5f5f7; }
     font-family: -apple-system, 'SF Pro Text', 'SF Pro Display', BlinkMacSystemFont, sans-serif;
 }
 body.light-mode .ios-settings {
-    --is-bg: #f2f2f7;
-    --is-cell: #ffffff;
+    --is-bg: #ffffff;
+    --is-cell: #f5f5f7;
     --is-sep: rgba(60, 60, 67, 0.29);
     --is-label: #000000;
     --is-secondary: rgba(60, 60, 67, 0.6);
@@ -10277,7 +10602,7 @@ body.light-mode .ios-settings {
     gap: 0;
     background: var(--is-cell);
     border: none;
-    border-radius: 12px;
+    border-radius: 25px;
     overflow: hidden;
     box-shadow: none;
     backdrop-filter: none;
@@ -12895,7 +13220,12 @@ html:has(body.light-mode).is-ipad #duoRail.mode-poster { background: #fff; }
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* originals hidden while the rail carries them */
-html.is-duo-folded #loginStep1Next,
+html.is-duo-folded #loginIntroNext,
+html.is-duo-folded #loginForm .auth-flow-footer,
+html.is-duo-folded #loginForm .auth-flow-back,
+html.is-duo-folded .signup-step > .auth-btn-row,
+html.is-duo-folded .signup-step > .btn-auth-primary,
+html.is-duo-folded #forgotNextBtn,
 html.is-duo-folded #loginBtn,
 html.is-duo-folded #loginForm .auth-switch-text,
 html.is-duo-folded #forgotDoneBtn,
@@ -13797,4 +14127,274 @@ html body .profile-card .profile-bio-wrap{padding:14px 0 0 !important;margin-top
 .modal-content,
 .logout-overlay-box {
     transform: translateY(calc(-1 * var(--modal-lift, 0px)));
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Thread members: photo tiles (2 per row, name over the picture)
+   Appended last on purpose so it wins over the older list-style rules above.
+   Markup is unchanged (see the member row template in script.js), so the
+   Creator tag, the admin menu and the loading shimmer keep working.
+   ══════════════════════════════════════════════════════════════════════════ */
+#profileViewScreen.group-mode #threadInfoMembersSection { margin: 0 28px 40px; }
+#profileViewScreen.group-mode #threadInfoMembersSection .profile-gallery-header { margin: 0 2px 14px; }
+
+#profileViewScreen.group-mode #threadInfoMembers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+}
+
+#profileViewScreen.group-mode .thread-member-row {
+    position: relative;
+    display: block;
+    aspect-ratio: 1 / 1;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    gap: 0;
+    border: none;
+    border-radius: 24px;
+    overflow: hidden;
+    background: #1c1c1e;
+}
+body.light-mode #profileViewScreen.group-mode .thread-member-row {
+    background: #e5e5ea;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+}
+/* no more inset divider lines */
+#profileViewScreen.group-mode .thread-member-row:not(:last-child)::after { content: none; }
+/* dark fade at the bottom so the white name always reads */
+#profileViewScreen.group-mode .thread-member-row::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(0, 0, 0, .66) 0%, rgba(0, 0, 0, 0) 50%);
+}
+
+/* the picture (or the blank profile) fills the whole tile */
+#profileViewScreen.group-mode .thread-member-avatar {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+}
+#profileViewScreen.group-mode .thread-member-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+#profileViewScreen.group-mode .thread-member-name,
+body.light-mode #profileViewScreen.group-mode .thread-member-name {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    z-index: 2;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+#profileViewScreen.group-mode .thread-member-tag,
+body.light-mode #profileViewScreen.group-mode .thread-member-tag {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #0a6fe0;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* admin menu button: round, top-right corner of the tile */
+#profileViewScreen.group-mode .thread-member-row .gm-menu {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 3;
+    width: 40px;
+    height: 40px;
+}
+#profileViewScreen.group-mode .thread-member-row .gm-menu .gm-menu-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .42);
+    color: #ffffff;
+}
+
+/* loading shimmer: tile-shaped placeholder with the name bar at the bottom */
+#profileViewScreen.group-mode .thread-member-row.gp-skel-row .gp-skel-line {
+    position: absolute;
+    left: 12px;
+    bottom: 14px;
+    z-index: 2;
+}
+body.light-mode #profileViewScreen.group-mode .thread-member-row .gm-menu .gm-menu-btn { color: #ffffff !important; }
+
+/* loading tiles: neutral shimmer instead of the blank-profile gradient */
+#profileViewScreen.group-mode .thread-member-row.gp-skel-row .thread-member-avatar {
+    background-color: var(--gp-skel-base);
+    background-image: linear-gradient(100deg, transparent 20%, var(--gp-skel-shine) 50%, transparent 80%);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+}
+#profileViewScreen.group-mode .thread-member-row.gp-skel-row::before { display: none; }
+#profileViewScreen.group-mode .thread-member-row.gp-skel-row .gp-skel-line {
+    background-color: rgba(255, 255, 255, .18);
+}
+body.light-mode #profileViewScreen.group-mode .thread-member-row.gp-skel-row .gp-skel-line {
+    background-color: rgba(0, 0, 0, .12);
+}
+
+/* Groups have no stars/streak/bio, so hide the empty frosted card that held them */
+#profileViewScreen.group-mode #profileViewCard { display: none !important; }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   LANDSCAPE PROFILE LAYOUT (phone turned sideways)
+   The full-bleed poster hero doesn't fit when the screen is short, so on
+   #settingsScreen (my profile) and #profileViewScreen (other profiles) we
+   switch to a side-by-side layout: square profile picture on the LEFT, and
+   on the RIGHT the name (in the user's chosen font), country, stats, bio.
+   The gallery sits below. The blurred-avatar page background (.settings-bg)
+   is kept as-is. Portrait layout is untouched.
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (orientation: landscape) and (max-height: 600px) {
+    #settingsScreen .settings-hero,
+    #profileViewScreen .settings-hero {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 22px;
+        align-items: start;
+        width: 100%;
+        box-sizing: border-box;
+        /* clear the floating header buttons + notch / camera cutout */
+        padding: calc(env(safe-area-inset-top, 0px) + 64px)
+                 max(20px, env(safe-area-inset-right, 0px))
+                 20px
+                 max(20px, env(safe-area-inset-left, 0px));
+    }
+
+    /* Picture: normal rounded square on the left — no full-bleed, no fade mask,
+       no scroll-zoom (the JS-driven transform is neutralised here) */
+    #settingsScreen .settings-hero-avatar,
+    #profileViewScreen .settings-hero-avatar {
+        grid-column: 1;
+        grid-row: 1;
+        width: clamp(120px, 48vh, 220px) !important;
+        height: clamp(120px, 48vh, 220px) !important;
+        border-radius: 28px;
+        -webkit-mask-image: none;
+        mask-image: none;
+        transform: none !important;
+        align-self: start;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    }
+    #settingsScreen .settings-hero-avatar::after,
+    #profileViewScreen .settings-hero-avatar::after {
+        display: none;
+    }
+    #settingsScreen .settings-hero-avatar img,
+    #profileViewScreen .settings-hero-avatar img {
+        border-radius: 28px;
+    }
+
+    /* Info column: name on top, then country, stats and bio */
+    #settingsScreen .settings-hero-info,
+    #profileViewScreen .settings-hero-info {
+        grid-column: 2;
+        grid-row: 1;
+        margin-top: 0;
+        padding: 0;
+        align-items: flex-start;
+        text-align: left;
+        min-width: 0;
+    }
+
+    #settingsScreen .profile-display-name,
+    #profileViewScreen .profile-display-name {
+        text-align: left;
+        font-size: 28px;
+        line-height: 1.15;
+    }
+
+    #settingsScreen .profile-country-label,
+    #profileViewScreen .profile-country-label {
+        text-align: left;
+        margin: 4px 0 10px;
+    }
+
+    #settingsScreen .profile-card,
+    #profileViewScreen .profile-card {
+        width: 100%;
+    }
+
+    #settingsScreen .profile-stats-row,
+    #profileViewScreen .profile-stats-row {
+        gap: 16px;
+        margin-bottom: 12px;
+    }
+
+    /* Gallery stays full width underneath, with side padding matching the hero
+       and clear of the notch */
+    #settingsScreen .profile-gallery-wrap,
+    #profileViewScreen .profile-gallery-wrap {
+        min-height: 0 !important;
+        padding-left: max(16px, env(safe-area-inset-left, 0px));
+        padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+}
+
+/* ── Sign-up / account setup: purple pill Continue buttons (same as the first start button), no step icons ── */
+.login-step .btn-auth-primary,
+.auth-signup-screen .btn-auth-primary {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    border-radius: 40px;
+    box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+}
+.login-step .btn-auth-primary:active,
+.auth-signup-screen .btn-auth-primary:active {
+    box-shadow: 0 2px 10px rgba(139, 92, 246, 0.3);
+}
+.login-step .btn-auth-primary:disabled,
+.auth-signup-screen .btn-auth-primary:disabled {
+    background: #3b2a6b;
+    box-shadow: none;
+    color: rgba(255, 255, 255, 0.35);
+}
+.auth-signup-screen .step-emoji {
+    display: none !important;
+}
+
+body.light-mode .login-step .btn-auth-primary:disabled,
+body.light-mode .auth-signup-screen .btn-auth-primary:disabled {
+    background: #d9ccfb;
+    color: rgba(255, 255, 255, 0.9);
+}
+.gender-card:hover, .gender-card:active,
+body.light-mode .gender-card:hover,
+body.light-mode .auth-signup-screen .gender-card:active {
+    background: #7c3aed;
+}
+
+/* Sign-up step 0: "Already have an account?" sits right above the Continue button at the bottom,
+   not in the middle (the button was also margin-top:auto, so the free space got split between them). */
+#signupStep0 > .btn-auth-primary {
+    margin-top: 16px !important;
+}
+#signupStep0 > .auth-switch-text {
+    margin-top: auto !important;
 }

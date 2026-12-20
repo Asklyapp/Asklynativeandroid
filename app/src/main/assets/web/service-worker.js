@@ -1,4 +1,4 @@
-const CACHE_NAME = 'askly-v150';
+const CACHE_NAME = 'askly-v155';
 
 const STATIC_ASSETS = [
     '/',

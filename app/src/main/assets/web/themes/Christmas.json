@@ -5,7 +5,7 @@
   "version": 2,
   "priority": 10,
   "schedule": {
-    "start": "2026-12-13",
+    "start": "2026-12-15",
     "end": "2026-12-26",
     "repeatYearly": true
   },

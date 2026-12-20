@@ -399,8 +399,9 @@
     if (!top) return null;
     var pv = document.getElementById('profileViewScreen');
     if (pv && pv.style.display !== 'none' && pv.contains(top)) {
+      if (pv.classList.contains('group-mode')) return null;   // thread info page: NOT a profile, never takes the picture colour
       var u = pvUrlOf(document.getElementById('profileViewBg'));
-      if (!u && !pv.classList.contains('group-mode')) u = pvBlank(document.getElementById('profileViewAvatarWrap'));
+      if (!u) u = pvBlank(document.getElementById('profileViewAvatarWrap'));
       return u || null;
     }
     var vc = document.getElementById('voiceChatScreen');       // call screen: shows the caller's profile poster
@@ -714,30 +715,58 @@
 
         <!-- Login Form -->
         <div id="loginForm" class="auth-login-screen">
+
+            <!-- Intro: logo + Continue. Continue opens the full-screen login flow below. -->
             <div class="auth-login-brand">
                 <span class="auth-brand-wordmark dragme">Askly</span>
             </div>
-            <div class="auth-login-panel">
-                <div id="loginStep1" class="login-step">
-                    <div class="readable">
-                    <h2 class="auth-panel-title">Login</h2>
-                    <h2 class="auth-step-sub nnn">Username</h2>
+            <div id="loginIntro" class="auth-login-panel">
+                <h2 class="auth-panel-title">Welcome to Askly</h2>
+                <p class="auth-step-sub">Choose how you want to continue.</p>
+                <button id="loginIntroNext" class="btn-auth-primary" type="button">Continue</button>
+                <p class="auth-switch-text">New here? <a id="switchToSignup">Create an account</a></p>
+            </div>
 
+            <!-- Full-screen login flow: Enter username → Enter password -->
+            <div id="loginFlow" class="auth-login-flow" style="display:none;">
+                <div id="loginStep1" class="login-step">
+                    <button id="loginBackToIntro" class="auth-flow-back" type="button" aria-label="Back">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <div class="auth-flow-body">
+                        <h1 class="auth-panel-title">Enter username</h1>
+                        <div class="auth-flow-field">
+                            <input type="text" id="loginUsername" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" class="auth-input">
+                            <button id="loginUsernameClear" class="auth-flow-clear" type="button" aria-label="Clear" tabindex="-1">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                            </button>
+                        </div>
+                        <p class="auth-step-sub">Enter the username you signed up with.</p>
                     </div>
-                    <input type="text" id="loginUsername" placeholder="Username" autocomplete="username" class="auth-input">
-                    <button id="loginStep1Next" class="btn-auth-primary">Continue</button>
-                    <p class="auth-switch-text">New here? <a id="switchToSignup">Create an account</a></p>
+                    <div class="auth-flow-footer">
+                        <button id="loginStep1Next" class="btn-auth-primary" type="button" disabled>Continue</button>
+                    </div>
                 </div>
+
                 <div id="loginStep2" class="login-step" style="display:none;">
-                    <div class="readable">
-                    <h2 class="auth-panel-title">Password</h2>
-                    <p class="auth-step-sub nnn" id="loginStep2Sub">Signing in as <strong></strong></p>
+                    <button id="loginBackToUser" class="auth-flow-back" type="button" aria-label="Back">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <div class="auth-flow-body">
+                        <h1 class="auth-panel-title">Enter password</h1>
+                        <div class="auth-flow-field">
+                            <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" enterkeyhint="go" class="auth-input">
+                            <button id="loginPasswordClear" class="auth-flow-clear" type="button" aria-label="Clear" tabindex="-1">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                            </button>
+                        </div>
+                        <p class="auth-step-sub" id="loginStep2Sub">Signing in as <strong></strong></p>
+                        <div id="loginTurnstileContainer" class="turnstile-modal"></div>
+                        <p class="auth-switch-text">Forgot your password? <a id="switchToForgot">Reset it</a></p>
                     </div>
-                    <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" class="auth-input">
-                    <div id="loginTurnstileContainer" style="display:flex; justify-content:center;"></div>
-                    <button id="loginBtn" class="btn-auth-primary" disabled>Sign In</button>
-                    <p class="auth-switch-text">Forgot your password? <a id="switchToForgot">Reset it</a></p>
-                    <p class="auth-switch-text"><a id="loginBackToUser">← Different username</a></p>
+                    <div class="auth-flow-footer">
+                        <button id="loginBtn" class="btn-auth-primary" type="button" disabled>Sign In</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -760,6 +789,7 @@
             </div>
 
             <div class="signup-content">
+                <div class="turnstile-modal" id="signupTurnstileContainer"></div>
                 <div class="auth-progress" id="signupProgress">
                     <span class="auth-dot" data-s="0"></span>
                     <span class="auth-dot" data-s="1"></span>
@@ -774,9 +804,7 @@
 
                 <!-- Step 0: Askly License -->
                 <div id="signupStep0" class="signup-step">
-                    <div class="step-emoji"><img src="/icns/askly-license-scratch.svg" width="70" height="70" alt=""></div>
                     <h2 class="auth-step-title">Askly License</h2>
-                    <p class="auth-step-sub">Enter your access code to continue</p>
                     <div class="license-row">
                         <input type="text" id="signupLicense" placeholder="Enter your code" class="auth-input license-input" autocomplete="off" spellcheck="false">
                         <button class="license-info-btn" id="licenseInfoBtn" type="button">
@@ -794,7 +822,6 @@
 
                 <!-- Step 1: Username -->
                 <div id="signupStep1" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><img style="height: 70px; width:70px ;" src="/icns/sign.svg" alt="" /></div>
                     <h2 class="auth-step-title">Pick a username</h2>
                     <p class="auth-step-sub">Letters, numbers and underscores only</p>
                     <input type="text" id="signupUsername" placeholder="username" class="auth-input" autocomplete="username" maxlength="12">
@@ -806,7 +833,6 @@
 
                 <!-- Step 2: Password -->
                 <div id="signupStep2" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><object data="/icns/askly-lock-animated.svg" type="image/svg+xml" width="70" height="70"></object></div>
                     <h2 class="auth-step-title">Create a password</h2>
                     <p class="auth-step-sub">At least 6 characters</p>
                     <input type="password" id="signupPassword" placeholder="Password" class="auth-input" autocomplete="new-password">
@@ -818,7 +844,6 @@
 
                 <!-- Step 3: Name -->
                 <div id="signupStep3" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><img style="height: 70px; width: 70px;" src="/icns/asklyusr.svg" alt="" /></div>
                     <h2 class="auth-step-title">Your name</h2>
                     <p class="auth-step-sub">This is how others will know you</p>
                     <input type="text" id="signupName" placeholder="Full name" class="auth-input" autocomplete="name" maxlength="12">
@@ -830,7 +855,6 @@
 
                 <!-- Step 4: Birthdate -->
                 <div id="signupStep4" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><img style="height: 70px; width 70px:"src="/icns/age.svg" alt="" /></div>
                     <h2 class="auth-step-title">When's your birthday?</h2>
                     <p class="auth-step-sub">You must be at least 13 to join</p>
                     <div class="date-selects">
@@ -847,20 +871,10 @@
                     </div>
                 </div>
 
-                <!-- Age Confirmation -->
-                <div id="signupAgeConfirm" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><object data="/icns/success.svg" type="image/svg+xml" width="70" height="70"></object></div>
-                    <h2 class="auth-step-title" id="ageConfirmText">you're 18?</h2>
-                    <p class="auth-step-sub" style="color:#ff8a80;">You can't change this later</p>
-                    <div class="auth-btn-row signup-step-hidden-btn">
-                        <button id="ageConfirmBack" class="btn-auth-secondary">Back</button>
-                        <button id="ageConfirmNext" class="btn-auth-primary">Confirm</button>
-                    </div>
-                </div>
+
 
                 <!-- Step 5: Country -->
                 <div id="signupStep5" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><img style="width: 70px; width: 70px;" src="/icns/askly-earth.svg" alt="" /></div>
                     <h2 class="auth-step-title">Where are you from?</h2>
                     <p class="auth-step-sub">Select your country</p>
                     <select id="signupCountry" class="auth-select auth-select-full">
@@ -876,20 +890,18 @@
 
                 <!-- Step 6: Gender -->
                 <div id="signupStep6" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><img style="height: 70px; width: 70px;" src="/icns/gender.svg" alt="" /></div>
                     <h2 class="auth-step-title">Your gender</h2>
                     <p class="auth-step-sub">Helps personalise your experience</p>
                     <div class="gender-cards">
-                        <button id="genderMale" class="gender-card"><span class="gender-card-icon">♂</span>Male</button>
-                        <button id="genderFemale" class="gender-card"><span class="gender-card-icon">♀</span>Female</button>
-                        <button id="genderOther" class="gender-card"><span class="gender-card-icon">◎</span>Other</button>
+                        <button id="genderMale" class="gender-card"><span class="gender-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5 21 3"/><path d="M15 3h6v6"/></svg></span>Male</button>
+                        <button id="genderFemale" class="gender-card"><span class="gender-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M12 15v7"/><path d="M9 19h6"/></svg></span>Female</button>
+                        <button id="genderOther" class="gender-card"><span class="gender-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg></span>Other</button>
                     </div>
                     <button id="signupStep6Back" class="btn-auth-secondary signup-step-hidden-btn" style="width:100%;margin-top:8px;">Back</button>
                 </div>
 
                 <!-- Step: Interests (between Gender and Photo). Pick exactly 5; the bio is built from them. -->
                 <div id="signupInterests" class="signup-step" style="display:none;">
-                    <div class="step-emoji interests-emoji"></div>
                     <h2 class="auth-step-title">What are you into?</h2>
                     <p class="auth-step-sub">Pick 5 topics 
                     <div class="interests-count" id="interestsCount">0 / 5</div>
@@ -903,7 +915,6 @@
 
                 <!-- Step 7: Profile Picture -->
                 <div id="signupStep7" class="signup-step" style="display:none;">
-                    <div class="step-emoji"></div>
                     <h2 class="auth-step-title" >Add a photo</h2>
                     <p class="auth-step-sub">Optional — you can always add one later</p>
                     <div class="profile-upload-center">
@@ -914,16 +925,14 @@
                         <button id="signupProfilePictureBtn" class="btn-auth-secondary" style="width:100%;">Choose Photo</button>
                         <p id="profilePicturePreview" class="file-preview"></p>
                     </div>
-                    <div class="cf-turnstile" id="signupTurnstileContainer" data-sitekey="0x4AAAAAAD5AFQCC4BsODKFE" data-appearance="interaction-only" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-before-interactive-callback="onSignupTurnstileInteractive" data-after-interactive-callback="onSignupTurnstileDone" style="display:flex; justify-content:center;"></div>
                     <div class="auth-btn-row signup-step-hidden-btn" style="margin-top:16px;">
                         <button id="signupStep7Back" class="btn-auth-secondary">Back</button>
-                        <button id="signupBtn" class="btn-auth-primary" disabled>Create Account</button>
+                        <button id="signupBtn" class="btn-auth-primary">Create Account</button>
                     </div>
                 </div>
 
                 <!-- Verify Email -->
                 <div id="signupVerifyEmail" class="signup-step" style="display:none;">
-                    <div class="step-emoji"></div>
                     <h2 class="auth-step-title">Check your email</h2>
                     <p class="auth-step-sub">We've sent a verification link to your inbox.</p>
                     <button id="returnToLogin" class="btn-auth-primary signup-step-hidden-btn">Return to Sign In</button>
@@ -943,7 +952,6 @@
                      is only ever fetchable once, ever, so this screen is a one-time,
                      one-way gate, same pattern as signupSettingUp above. -->
                 <div id="signupRecoveryKey" class="signup-step" style="display:none;">
-                    <div class="step-emoji"><object data="/icns/askly-lock-animated.svg" type="image/svg+xml" width="70" height="70"></object></div>
                     <h2 class="auth-step-title">Save your recovery key</h2>
                     <p class="auth-step-sub">
                         This is the <strong>only</strong> way to reset your password if you ever get logged out.
@@ -1036,6 +1044,8 @@
                     <p class="auth-step-sub">You can now sign in with your new password.</p>
                     <button id="forgotDoneBtn" class="btn-auth-primary" style="margin-top:16px;">Back to Sign In</button>
                 </div>
+
+                <button id="forgotNextBtn" class="btn-auth-primary" type="button">Continue</button>
 
             </div>
 
@@ -2833,7 +2843,7 @@
                     <p id="profileViewName" class="profile-display-name">User Name</p>
                     <!-- Thread name: same poster name style, but never gets a custom font -->
                     <p id="threadInfoTitle" class="profile-display-name thread-info-title"></p>
-                    <!-- Group sub-line: "Group · N members" -->
+                    <!-- Thread sub-line: "Thread · N members" -->
                     <p id="threadInfoSubtitle"></p>
 
                     <!-- Country / Gender -->

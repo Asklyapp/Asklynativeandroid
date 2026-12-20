@@ -536,6 +536,10 @@ let nativeKbPx = 0;   // keyboard height in CSS px as reported by the app
            overflow: hidden; overscroll-behavior: none; }`}
     #chatMessages { overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: 0 !important; }
     #chatMessages > * { flex-shrink: 0 !important; }
+    #chatMessages { overflow-anchor: none; }
+    #btmchat { will-change: transform; }
+    #btmchat::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: var(--bar-fill, 0px);
+      background: var(--ios-bar-bg); -webkit-backdrop-filter: var(--ios-bar-blur); backdrop-filter: var(--ios-bar-blur); pointer-events: none; }
     /* Bottom room is a REAL flex item, not padding. Padding on a flex scroll
        container is not reliably counted in scrollHeight (esp. WebKit), which
        is why short chats never got scroll room / lift. A pseudo-element item
@@ -1512,106 +1516,32 @@ window._setInputGrowExtra = function(px) {
   smoothLiftMessages(_lastKbHeightForLift, 120, { adjustScroll: false, keepPinned: true });
 };
 
-// ── SMOOTH LIFT HELPER (chat messages) ─────────────────────────────────────
+// ── SPRING LIFT (bar + messages ride ONE spring) ──────────────────────────
+// Why it lagged before:
+//  * the bar animated `padding-bottom` (layout every frame) and its ResizeObserver
+//    in script.js rewrote --btmchat-h on <html> every frame (style recalc of the
+//    whole document),
+//  * the messages animated --kb-pad every frame (re-layout of the whole message
+//    list) and then read/wrote scrollTop (forced sync layout),
+//  * the bar and the messages ran as two unrelated animations, started on timers
+//    (90ms / 280ms) with guessed heights, so they drifted apart and restarted
+//    each other.
+// Now: nothing is lifted until a REAL keyboard height exists. Then one critically
+// damped spring (the same family iOS uses, no bounce) drives the bar with a
+// compositor `transform` and the messages with `scrollTop`. The bottom room is
+// set ONCE up front (growing it is invisible: it is empty space under the last
+// message), so there is zero layout work per frame.
+const LIFT_FREQ = 12;        // rad/s: higher = snappier. 12 ≈ iOS keyboard feel (settles in ~0.45s)
+const LIFT_FREQ_SOFT = 20;   // the on-screen soft keyboard has its own quick CSS slide
+const LIFT_RAMP = 100;       // px over which the fixed bar/safe-area offsets fade in (no jump at v=0)
 
-// Helper to calculate the safe area baseline dynamically
-function getBasePadding() {
-  const div = document.createElement('div');
-  div.style.paddingBottom = 'calc(50px + env(safe-area-inset-bottom))';
-  document.body.appendChild(div);
-  const basePx = parseFloat(getComputedStyle(div).paddingBottom) || 50;
-  document.body.removeChild(div);
-  return basePx + _inputGrowExtra;
-}
-
-// How close (px) to the very bottom still counts as "pinned to the latest
-// message". Matches the tolerance used by the scroll listener further down.
 const PIN_TOLERANCE = 5;
 
 function distFromBottom() {
   return chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight;
 }
 
-function smoothLiftMessages(kbHeight, duration = 250, opts = {}) {
-  const { adjustScroll = true, keepPinned = false } = opts;
-  if (currentAnimation) cancelAnimationFrame(currentAnimation);
-  _lastKbHeightForLift = kbHeight;
-
-  // keepPinned (used by input-growth): decide up front — BEFORE any padding
-  // changes — whether the view is sitting at the bottom. Checks real
-  // geometry as well as the isAtBottom flag, because the flag is only
-  // updated by scroll events and can lag behind a programmatic scroll that
-  // just happened (e.g. the chat loader jumping to the newest message a
-  // frame before a restored draft resizes the input).
-  let pinned = keepPinned && !adjustScroll &&
-    (isAtBottom || distFromBottom() < PIN_TOLERANCE);
-
-  const basePadding = getBasePadding();
-  const safeAreaBottom = getSafeAreaBottom();
-
-  // When keyboard is open, subtract the safe-area inset from the lift,
-  // since iOS already accounts for it once the keyboard covers that area.
-  const targetPadding = kbHeight > 0
-    ? basePadding + kbHeight - safeAreaBottom
-    : basePadding;
-
-  const startPadding = _curPad !== null ? _curPad : basePadding;
-  const startScroll = chatMessages.scrollTop;
-  const startTime = performance.now();
-
-  // Only the real keyboard open/close lift should ever move scroll position.
-  // A pure padding change (typing growth, with the keyboard state unchanged)
-  // must NOT touch scrollTop — forcing it here on every keystroke is what
-  // was yanking the view to the top on load / whenever this ran before the
-  // chat had settled at the bottom.
-  // startScrollHeight already contains startPadding, so swap it for the
-  // target padding instead of stacking both. Never below 0 (few messages).
-  // The scroll position simply FOLLOWS the padding change 1:1
-  // (scrollTop = startScroll + (pad - startPad)). That keeps messages
-  // glued to the input bar every frame, and if the animation is ever
-  // restarted mid-flight it picks up from the current state with no
-  // jump (the old absolute-target version re-aimed on every restart).
-  function step(now) {
-    const elapsed = now - startTime;
-    const progress = Math.min(elapsed / duration, 1);
-    const eased = 1 - Math.pow(1 - progress, 3);
-
-    // Pick up a late pin: if something else (e.g. the chat loader finishing
-    // its own scroll-to-bottom mid-animation) has put us at the bottom since
-    // this animation started, follow the remaining padding change too.
-    // Measured before padding is touched, so it reflects the previous frame.
-    if (keepPinned && !pinned && distFromBottom() < PIN_TOLERANCE) pinned = true;
-
-    const currentPad = startPadding + (targetPadding - startPadding) * eased;
-    setChatPad(currentPad);
-    if (adjustScroll) {
-      chatMessages.scrollTop = startScroll + (currentPad - startPadding);
-    } else if (pinned) {
-      // Padding just changed, so scrollHeight did too — re-pin to the NEW
-      // bottom so the last message rides up (or down) with the input instead
-      // of being left behind it. scrollTop clamps to the real max.
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-    }
-
-    if (progress < 1) {
-      currentAnimation = requestAnimationFrame(step);
-    } else {
-      // targetPadding already equals basePadding (which folds in
-      // _inputGrowExtra) when kbHeight is 0, so no separate reset needed —
-      // that used to be a second, un-eased snap on top of this one.
-      setChatPad(targetPadding);
-      if (!adjustScroll && pinned) {
-        chatMessages.scrollTop = chatMessages.scrollHeight;
-      }
-      currentAnimation = null;
-    }
-  }
-
-  currentAnimation = requestAnimationFrame(step);
-}
-
 let cachedSafeAreaBottom = null;
-
 function getSafeAreaBottom() {
   if (cachedSafeAreaBottom !== null) return cachedSafeAreaBottom;
   const div = document.createElement('div');
@@ -1620,6 +1550,170 @@ function getSafeAreaBottom() {
   cachedSafeAreaBottom = parseFloat(getComputedStyle(div).paddingBottom) || 0;
   document.body.removeChild(div);
   return cachedSafeAreaBottom;
+}
+
+// calc(50px + env(safe-area-inset-bottom)) + any extra the growing input needs.
+// (No DOM probe: the safe-area value is cached.)
+function getBasePadding() {
+  return 50 + getSafeAreaBottom() + _inputGrowExtra;
+}
+
+// Bottom room for a given keyboard height. iOS already covers the safe area once
+// the keyboard is up, so it is subtracted from the lift.
+function padFor(kb) {
+  return getBasePadding() + (kb > 0 ? kb - getSafeAreaBottom() : 0);
+}
+
+const lift = { v: 0, vel: 0, target: 0, raf: 0, t: 0, base: 0, mStart: 0, written: null, pin: false };
+// The input bar gets its OWN, faster spring so it comes up right away; the messages
+// keep the softer one and glide up behind it.
+const LIFT_FREQ_BAR = 17;
+const bar = { v: 0, vel: 0, target: 0 };
+let lastRealKb = 0;   // last real keyboard height seen this session (memory only, never stored)
+
+// How far the bottom bar rides up for lift value v. Same final positions the old
+// padding/translate code produced, with the constant trims faded in over LIFT_RAMP.
+function liftBarOffset(v) {
+  if (v <= 0) return 0;
+  const old = btmchat.classList.contains('oldkl');
+  const c = skbActive() ? (old ? 0 : BTM_BASE_PADDING - 8) : (old ? KB_EXTRA_TRIM : 15 + KB_EXTRA_TRIM);
+  return v - c * Math.min(1, v / LIFT_RAMP);
+}
+// How far the messages ride up (same as the old padding delta: kb - safe area).
+function liftMsgShift(v) {
+  if (v <= 0) return 0;
+  return v - getSafeAreaBottom() * Math.min(1, v / LIFT_RAMP);
+}
+
+// The bar rises on a transform, so while it is ahead of the keyboard the strip under it
+// would show the chat. A filler with the SAME bar background rides under it and
+// hides that gap. Its height is set once per target (never per frame).
+function setBarFill(px) { btmchat.style.setProperty('--bar-fill', Math.max(0, Math.round(px)) + 'px'); }
+
+function applyBar(v) {
+  const off = liftBarOffset(v);
+  btmchat.style.transform = off > 0.01 ? 'translate3d(0,' + (-off) + 'px,0)' : '';
+}
+function applyMsgs(v) {
+  const el = chatMessages;
+  if (lift.written !== null) {
+    const d = el.scrollTop - lift.written;
+    if (Math.abs(d) > 1.5) lift.base += d;           // someone else scrolled: keep following 1:1
+  }
+  const max = el.scrollHeight - el.clientHeight;
+  const s = Math.max(0, Math.min(max, lift.base + liftMsgShift(v) - lift.mStart));
+  el.scrollTop = s;
+  lift.written = el.scrollTop;
+}
+
+function stepSpring(o, target, w, dt) {
+  const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+  for (let i = 0; i < n; i++) {                      // critically damped spring, sub-stepped
+    const a = -w * w * (o.v - target) - 2 * w * o.vel;
+    o.vel += a * h;
+    o.v += o.vel * h;
+  }
+  if (Math.abs(o.v - target) < 0.25 && Math.abs(o.vel) < 3) { o.v = target; o.vel = 0; return true; }
+  return false;
+}
+
+function liftFrame(now) {
+  lift.raf = 0;
+  const dt = Math.min(Math.max((now - lift.t) / 1000, 0), 0.05);
+  lift.t = now;
+  const soft = skbActive();
+  const barDone = stepSpring(bar, lift.target || bar.target, soft ? LIFT_FREQ_SOFT : LIFT_FREQ_BAR, dt);
+  const msgDone = stepSpring(lift, lift.target, soft ? LIFT_FREQ_SOFT : LIFT_FREQ, dt);
+  applyBar(bar.v);
+  applyMsgs(lift.v);
+  // The drawn caret / selection overlay must move in the same frame as the field.
+  if (proxyEl && proxyFocused()) updateCaret();
+  if (!barDone || !msgDone) { lift.raf = requestAnimationFrame(liftFrame); return; }
+  onLiftSettled();
+}
+
+function onLiftSettled() {
+  // Nothing moves any more: trim the bottom room to its final size (ONE layout).
+  const fin = padFor(lift.target);
+  if (_curPad !== fin) setChatPad(fin);
+  if (lift.pin && lift.target > 0) chatMessages.scrollTop = chatMessages.scrollHeight;
+  lift.written = null;
+  setBarFill(lift.target > 0 ? liftBarOffset(lift.target) + 6 : 0);
+}
+
+function startLift() {
+  if (lift.raf) return;
+  lift.base = chatMessages.scrollTop;
+  lift.mStart = liftMsgShift(lift.v);
+  lift.written = lift.base;
+  lift.pin = isAtBottom || distFromBottom() < PIN_TOLERANCE;
+  lift.vel = 0;
+  lift.t = performance.now();
+  lift.raf = requestAnimationFrame(liftFrame);
+}
+
+// Bar only, at the moment of the tap: use the height we saw last time so the input
+// starts rising immediately. The real height re-aims the spring a moment later.
+function barHeadStart() {
+  if (lastRealKb > 100 && lift.target === 0 && bar.target === 0) { bar.target = lastRealKb; startLift(); }
+}
+
+// Lift bar + messages to kb px. Safe to call as often as you like: same target = no-op,
+// a new target while moving just re-aims the running springs (velocity is kept).
+function liftTo(kb, opts) {
+  kb = Math.max(0, kb || 0);
+  _lastKbHeightForLift = kb;
+  if (kb > 100) lastRealKb = kb;
+  const snap = !!(opts && opts.snap);
+
+  if (!snap && Math.abs(kb - lift.target) < 0.5 && Math.abs(kb - bar.target) < 0.5 && (lift.raf || lift.v === kb)) return;
+  lift.target = kb; bar.target = kb;
+  { const cur = parseFloat(btmchat.style.getPropertyValue('--bar-fill')) || 0;
+    setBarFill(Math.max(cur, liftBarOffset(kb) + 6)); }
+
+  // Growing the bottom room is invisible (empty space below the last message), so do it
+  // up front. Shrinking waits for the spring to settle so nothing clamps mid-flight.
+  const need = padFor(kb);
+  if (_curPad === null || need > _curPad || snap) setChatPad(need);
+
+  if (snap) {
+    if (lift.raf) { cancelAnimationFrame(lift.raf); lift.raf = 0; }
+    const pinned = isAtBottom || distFromBottom() < PIN_TOLERANCE;
+    const delta = liftMsgShift(kb) - liftMsgShift(lift.v);
+    lift.v = kb; lift.vel = 0; lift.written = null;
+    bar.v = kb; bar.vel = 0;
+    applyBar(kb);
+    chatMessages.scrollTop = pinned ? chatMessages.scrollHeight : chatMessages.scrollTop + delta;
+    return;
+  }
+  startLift();
+}
+
+// The input grew / shrank (typing, paste, send): only the room under the last
+// message changes. If the user is at the bottom, glide them along (short, no spring).
+let growRaf = 0;
+function growPad() {
+  const pinned = isAtBottom || distFromBottom() < PIN_TOLERANCE;
+  const prev = _curPad === null ? 0 : _curPad;
+  const want = padFor(lift.target);
+  setChatPad(lift.raf ? Math.max(want, prev) : want);
+  if (lift.raf) { if (pinned) lift.base += (_curPad - prev); return; }   // spring running: shift its reference
+  if (!pinned) return;
+  cancelAnimationFrame(growRaf);
+  const s0 = chatMessages.scrollTop, t0 = performance.now();
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / 120), e = 1 - Math.pow(1 - p, 3);
+    const max = chatMessages.scrollHeight - chatMessages.clientHeight;
+    chatMessages.scrollTop = s0 + (max - s0) * e;
+    growRaf = p < 1 ? requestAnimationFrame(tick) : 0;
+  };
+  growRaf = requestAnimationFrame(tick);
+}
+
+// Kept for the existing callers (script.js -> _setInputGrowExtra, resize handlers...).
+function smoothLiftMessages(kbHeight, duration, opts = {}) {
+  if (opts.adjustScroll === false) { growPad(); return; }
+  liftTo(kbHeight);
 }
 
 
@@ -1666,54 +1760,19 @@ function liveKeyboardHeight() {
   return Math.max(0, host.getBoundingClientRect().bottom + scrolled - vv.height - shift);
 }
 
-// ── SEQUENCED LIFT: bar first → measure keyboard → messages once ──────────
-// The messages used to be lifted immediately with a guessed height, then
-// re-lifted (cancel + restart) on every visualViewport resize event while
-// the keyboard was still animating. That stack of restarts is the jank.
-// Now the bottom bar moves right away, and the messages lift ONCE, after
-// the keyboard height has stopped changing.
+// ── LIFT ENTRY POINTS ─────────────────────────────────────────────────────
+// No timers, no guessing: nothing lifts until a REAL keyboard height exists.
+// Native keyboard: the first visualViewport resize reports it (onKbViewportChange /
+// the watcher below call liftTo). Soft keyboard: it knows its own height up front.
 let liftTimer = null;
-let lastBtmKb = null;
-
-function scheduleMessageLift(delay) {
-  clearTimeout(liftTimer);
-  liftTimer = setTimeout(() => {
-    if (!chatFocused()) return;
-    const s = SKB();
-    if (s) { smoothLiftMessages(s.fullHeight(), 250); return; }
-    const live = liveKeyboardHeight();
-    if (live > 100) smoothLiftMessages(live, 320);   // keyboard not up yet: the watcher will lift
-  }, delay);
+function scheduleMessageLift() {
+  const s = SKB();
+  if (s) { liftTo(s.fullHeight()); return; }
+  const live = liveKeyboardHeight();
+  if (live > 100) liftTo(live); else barHeadStart();
 }
-
-// The keyboard counts as "already up" once the bar has been lifted for a bit. A viewport
-// change after that is a keyboard-to-keyboard switch (emoji, QuickType bar): the bar
-// snaps, the messages still glide. The opening itself keeps the smooth animation.
-let btmUpSince = null;
-function keyboardAlreadyUp() {
-  return btmUpSince !== null && performance.now() - btmUpSince > 450;
-}
-
-function setBtmChatPadding(kbHeight, duration = 0.25) {
-  // Don't restart the CSS transition if nothing changed.
-  if (kbHeight === lastBtmKb) return;
-  lastBtmKb = kbHeight;
-  if (kbHeight > 0) { if (btmUpSince === null) btmUpSince = performance.now(); }
-  else btmUpSince = null;
-  if (btmchat.classList.contains('oldkl')) {
-    // OLD METHOD — translate
-    btmchat.style.transition = `transform ${duration}s ease-out`;
-    btmchat.style.transform = kbHeight > 0
-      ? `translateY(-${skbActive() ? kbHeight : kbHeight - KB_EXTRA_TRIM}px)`
-      : '';
-  } else {
-    // NEW METHOD — padding
-    btmchat.style.transition = `padding-bottom ${duration}s ease-out`;
-    btmchat.style.paddingBottom = kbHeight > 0
-      ? `${skbActive() ? kbHeight + 8 : BTM_BASE_PADDING + kbHeight - 15 - KB_EXTRA_TRIM}px`
-      : '';
-  }
-}
+// Old name, kept so every existing call site still works: bar and messages are one lift now.
+function setBtmChatPadding(kbHeight) { liftTo(kbHeight); }
 
 // ── OTHER INPUT LIFT HELPERS ───────────────────────────────────────────────
 // Default: padding method. If the container has class "oldkl" (or the input
@@ -1726,6 +1785,10 @@ function getLiftTarget(input) {
 // Finds the element that should be lifted. If an .oldkl element wraps the
 // input (or is the input's lift container), that wins and uses translate.
 function resolveLiftContainer(input) {
+  // Login / sign up / forgot password pages: only the Continue / Sign In button rides up (see liftAuthButton).
+  const authBtn = authLiftEl(input);
+  if (authBtn) return { container: authBtn, useTranslate: false };
+
   const oldAncestor = input.closest('.oldkl');
   if (oldAncestor) return { container: oldAncestor, useTranslate: true };
 
@@ -1794,9 +1857,33 @@ function nativeLiftExtra(input, container, basePad, kbHeight) {
   return extra;
 }
 
+// The Continue / Sign In button of the login, sign up or forgot password page this field is on.
+function authLiftEl(input) {
+  const scope = input.closest('#loginFlow .login-step, .signup-content');
+  if (!scope) return null;
+  const cands = scope.querySelectorAll('.auth-flow-footer, .signup-step > .auth-btn-row, .signup-step > .btn-auth-primary, #forgotNextBtn');
+  for (const el of cands) if (el.getClientRects().length) return el;
+  return null;
+}
+
+// Only the button moves (translateY). The title, image, field and hint stay exactly where they are.
+function liftAuthButton(btn, input, kbHeight, rect) {
+  const up = Math.max(0, kbHeight - (getSafeAreaBottom() || 0));
+  btn.dataset.authLift = '1';
+  btn.style.transition = 'transform 0.25s ease-out';
+  btn.style.transform = up > 0 ? `translateY(-${up}px)` : '';
+  activeOtherInput = input;
+  activeOtherContainer = btn;
+  activeOtherRect = rect || input.getBoundingClientRect();
+}
+
 function liftOtherInput(input, kbHeight, rect) {
   const { container, useTranslate } = resolveLiftContainer(input);
   if (!container) return;
+  if (container.classList.contains('auth-flow-footer') || container.id === 'forgotNextBtn' || container.parentElement && container.parentElement.classList.contains('signup-step')) {
+    liftAuthButton(container, input, kbHeight, rect);
+    return;
+  }
 
   const liftParentAncestor = input.closest('.lift-parent');
   const r = rect || input.getBoundingClientRect();
@@ -1855,6 +1942,18 @@ function dropOtherInput() {
   if (!activeOtherContainer) return;
   const container = activeOtherContainer;
 
+  if (container.dataset.authLift) {
+    // login / sign up / forgot button: slide back down
+    container.style.transition = 'transform 0.3s ease';
+    container.style.transform = '';
+    delete container.dataset.authLift;
+    setTimeout(() => { container.style.transition = ''; }, 300);
+    activeOtherInput = null;
+    activeOtherContainer = null;
+    activeOtherRect = null;
+    return;
+  }
+
   if (container.classList.contains('oldkl')) {
     // ── OLD METHOD (translateY) ──
     container.style.transition = 'transform 0.3s ease';
@@ -1881,20 +1980,8 @@ function onKbViewportChange() {
     if (skbActive()) return;   // soft keyboard drives the lifts via 'askly-softkb'
     const kbHeight = liveKeyboardHeight();
     if (kbHeight > 100) {
-      if (chatFocused()) {
-        if (lastBtmKb > 0) {
-          // Keyboard height already known: ANY viewport change (emoji, QuickType
-          // bar, even 1px) snaps the bar at once; messages still ease up smoothly.
-          if (Math.abs(kbHeight - lastBtmKb) >= 1) {
-            setBtmChatPadding(kbHeight, 0);
-            smoothLiftMessages(kbHeight, 250);
-          }
-        } else {
-          setBtmChatPadding(kbHeight, 0.25);
-          // Wait until the keyboard stops resizing, then lift messages once.
-          scheduleMessageLift(90);
-        }
-      }
+      // First real height (or any later change: emoji, QuickType bar...): aim the spring at it.
+      if (chatFocused() && Math.abs(kbHeight - lift.target) >= 1) liftTo(kbHeight);
 
       otherInputKbHeight = kbHeight;
       if (otherFocused()) {
@@ -1943,15 +2030,9 @@ function startKbWatch() {
     const live = liveKeyboardHeight();
     const settled = Math.abs(live - kbWatchLast) < 1;   // same on two reads in a row
     kbWatchLast = live;
-    // iOS does not reliably fire 'resize' (e.g. coming back from emoji): if the
-    // viewport differs from what is applied, even slightly, snap the bar NOW.
-    if (live > 100 && lastBtmKb > 0 && Math.abs(live - lastBtmKb) >= 1) setBtmChatPadding(live, 0);
-    if (!settled || live <= 100) return;
-    const barOff = Math.abs(live - (lastBtmKb || 0)) > 2;
-    const msgOff = Math.abs(live - _lastKbHeightForLift) > 2;
-    if (!barOff && !msgOff) return;
-    if (barOff) setBtmChatPadding(live, keyboardAlreadyUp() ? 0 : 0.2);
-    if (msgOff) smoothLiftMessages(live, 250);
+    // iOS does not reliably fire 'resize' (e.g. coming back from emoji): once the height
+    // has settled on a new value, re-aim the spring. Bar and messages move together.
+    if (settled && live > 100 && Math.abs(live - lift.target) >= 1) liftTo(live);
   }, 50);
 }
 function stopKbWatch() {
@@ -2361,12 +2442,7 @@ const BG_BLUR_WINDOW = 400; // iOS can blur just before visibilitychange fires
 
 function resetKeyboardUI() {
   clearTimeout(liftTimer);
-  smoothLiftMessages(0, 300);
-  setBtmChatPadding(0, 0.3);
-
-  setTimeout(() => {
-    btmchat.style.transition = '';
-  }, 300);
+  liftTo(0);
 
   isLifting = false;
   initialFocusHandled = false;
@@ -2374,23 +2450,8 @@ function resetKeyboardUI() {
 
 // Jump to the keyboard-up layout instantly, from ANY animation state.
 function snapToKeyboardState(kb) {
-  if (currentAnimation) { cancelAnimationFrame(currentAnimation); currentAnimation = null; }
   clearTimeout(liftTimer);
-
-  // Bottom bar: no transition, straight to lifted.
-  lastBtmKb = null;
-  setBtmChatPadding(kb, 0);
-
-  // Messages: set final padding and keep scroll glued to the same spot.
-  const base = getBasePadding();
-  const target = kb > 0 ? base + kb - getSafeAreaBottom() : base;
-  const wasPinned = isAtBottom || distFromBottom() < PIN_TOLERANCE;
-  const delta = target - (_curPad !== null ? _curPad : base);
-  _lastKbHeightForLift = kb;
-  setChatPad(target);
-  chatMessages.scrollTop = wasPinned
-    ? chatMessages.scrollHeight
-    : chatMessages.scrollTop + delta;
+  liftTo(kb, { snap: true });
 }
 
 function restoreAfterBackground() {
@@ -2725,8 +2786,7 @@ window.addEventListener('askly-softkb', (e) => {
 
   if (open) {
     if (el === messageInput) {
-      setBtmChatPadding(height, 0.25);
-      smoothLiftMessages(height, 250);
+      liftTo(height);
     } else if (isTextField(el)) {
       otherInputKbHeight = height;
       // Reuse the rect from before the first lift so a resize doesn't compound.

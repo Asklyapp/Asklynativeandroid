@@ -17,33 +17,42 @@ const DEVELOPER_MODE = true;
             screen.orientation.lock('portrait').catch(() => {});
         }
     } catch (_) {}
-
+    
     const cover = document.createElement('div');
     cover.id = 'askly-portrait-cover';
     cover.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#111;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;';
     cover.innerHTML = `
-        <div style="font-size:48px;margin-bottom:12px;">📱</div>
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:16px;" aria-hidden="true">
+            <rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect>
+            <line x1="12" y1="18" x2="12.01" y2="18"></line>
+        </svg>
         <div style="color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:20px;font-weight:700;">Turn your phone upright</div>`;
-
+    
     function isLandscape() {
-        if (Math.min(innerWidth, innerHeight) >= 480) return false;   // iPads/tablets (big viewport) work in any orientation
-        const ang = (screen.orientation && typeof screen.orientation.angle === 'number')
-            ? screen.orientation.angle
-            : (typeof window.orientation === 'number' ? window.orientation : 0);
-        return Math.abs(ang) === 90;
+        if (Math.min(innerWidth, innerHeight) >= 480) return false; // iPads/tablets work in any orientation
+        const ang = (screen.orientation && typeof screen.orientation.angle === 'number') ?
+            screen.orientation.angle :
+            (typeof window.orientation === 'number' ? window.orientation : null);
+        
+        if (ang !== null) {
+            return Math.abs(ang) % 180 === 90; // catches 90, 270, and -90
+        }
+        return innerWidth > innerHeight;
     }
+    
     function update() {
         if (!cover.isConnected) document.documentElement.appendChild(cover);
         cover.style.display = isLandscape() ? 'flex' : 'none';
     }
+    
     window.addEventListener('orientationchange', () => setTimeout(update, 50));
+    window.addEventListener('resize', update);
     if (screen.orientation && screen.orientation.addEventListener) {
         screen.orientation.addEventListener('change', update);
     }
     document.addEventListener('DOMContentLoaded', update);
     update();
 })();
-
 // ╔═══════════════════════════════════════════════════════════════════════════════╗
 // ║  CORE SETUP & SUPABASE CONNECTION                                             ║
 // ╚═══════════════════════════════════════════════════════════════════════════════╝
@@ -5388,7 +5397,7 @@ async function _groupChangePhotoFlow() {
             }
 
             _groupApplyImage(gid, res.url);
-            showToast('Group photo updated.');
+            showToast('Thread photo updated.');
 
         } catch (e) {
             console.error('group photo change failed', e);
@@ -6156,7 +6165,7 @@ async function openGroupInfo(gidArg, titleArg, imgArg) {
     _groupShowTitleEdit(false);
     const countEl = document.getElementById('threadInfoCount');
     countEl.textContent = '';
-    // Mirror "5 / 50" into the sub-line under the name as "Group · 5 members"
+    // Mirror "5 / 50" into the sub-line under the name as "Thread · 5 members"
     // (also follows kicks, which edit the count text).
     const subEl = document.getElementById('threadInfoSubtitle');
     if (subEl) {
@@ -6164,7 +6173,7 @@ async function openGroupInfo(gidArg, titleArg, imgArg) {
         if (!countEl._subObs) {
             countEl._subObs = new MutationObserver(() => {
                 const m = countEl.textContent.match(/^(\d+)/);
-                subEl.textContent = m ? `Group · ${m[1]} ${m[1] === '1' ? 'member' : 'members'}` : '';
+                subEl.textContent = m ? `Thread · ${m[1]} ${m[1] === '1' ? 'member' : 'members'}` : '';
             });
             countEl._subObs.observe(countEl, { childList: true, characterData: true, subtree: true });
         }
@@ -9730,14 +9739,6 @@ function showSignupStep(step) {
     }
     const verify = document.getElementById('signupVerifyEmail');
     if (verify) verify.style.display = step === 'verify' ? 'block' : 'none';
-    const ageConfirm = document.getElementById('signupAgeConfirm');
-    if (ageConfirm) {
-        ageConfirm.style.display = step === 'ageConfirm' ? 'block' : 'none';
-        if (step === 'ageConfirm' && signupWizardData.age) {
-            document.getElementById('ageConfirmText').textContent = `You're ${signupWizardData.age}?`;
-        }
-    }
-
     const interestsEl = document.getElementById('signupInterests');
     if (interestsEl) {
         interestsEl.style.display = step === 'interests' ? 'block' : 'none';
@@ -10268,10 +10269,11 @@ function onLoginTurnstileSuccess(token) {
 }
 
 // Widget is "interaction-only": invisible unless Cloudflare needs the user to
-// click something. Only add spacing around it while it's actually visible.
+// click something. When it does, it opens in its own modal (see .turnstile-modal in style.css)
+// instead of sitting inside the login / sign up page.
 function _setTurnstileSpacing(id, on) {
     const el = document.getElementById(id);
-    if (el) el.style.margin = on ? '12px 0' : '0';
+    if (el) el.classList.toggle('turnstile-modal-open', !!on);
 }
 function onLoginTurnstileInteractive() { _setTurnstileSpacing('loginTurnstileContainer', true); }
 function onLoginTurnstileDone() { _setTurnstileSpacing('loginTurnstileContainer', false); }
@@ -10405,16 +10407,68 @@ function getNameValidationError(name) {
 // ── Turnstile CAPTCHA (signup) ───────────────────────────────────────────────
 let turnstileToken = null;
 
+let signupTurnstileWidgetId = null;
+let _signupTurnstilePoll = null;
+let _pendingTurnstileResolve = null;
+
 function onTurnstileSuccess(token) {
     turnstileToken = token;
     const btn = document.getElementById('signupBtn');
     if (btn) btn.disabled = false;
+    if (_pendingTurnstileResolve) { _pendingTurnstileResolve(token); _pendingTurnstileResolve = null; }
 }
 
 function onTurnstileExpired() {
     turnstileToken = null;
     const btn = document.getElementById('signupBtn');
     if (btn) btn.disabled = true;
+}
+
+// Renders the widget on demand (never on page load, never earlier in the
+// wizard) and locks the sign-up screen while it runs — closing the keyboard
+// and disabling the fields behind it, whether or not Cloudflare needs an
+// interactive challenge.
+function _lockSignupInputs(on) {
+    if (on && document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+    }
+    document.body.classList.toggle('signup-turnstile-verifying', !!on);
+}
+
+function ensureSignupTurnstile() {
+    if (signupTurnstileWidgetId !== null) return;
+    if (!window.turnstile) {
+        if (_signupTurnstilePoll) return;
+        let tries = 0;
+        _signupTurnstilePoll = setInterval(() => {
+            tries++;
+            if (window.turnstile || tries > 50) {
+                clearInterval(_signupTurnstilePoll);
+                _signupTurnstilePoll = null;
+                if (window.turnstile) ensureSignupTurnstile();
+            }
+        }, 200);
+        return;
+    }
+    signupTurnstileWidgetId = window.turnstile.render('#signupTurnstileContainer', {
+        sitekey: '0x4AAAAAAD5AFQCC4BsODKFE',
+        appearance: 'interaction-only',
+        callback: onTurnstileSuccess,
+        'expired-callback': onTurnstileExpired,
+        'before-interactive-callback': onSignupTurnstileInteractive,
+        'after-interactive-callback': onSignupTurnstileDone
+    });
+}
+
+// Runs the human-verification check right now (called only from handleSignup,
+// after Create Account is clicked, right before we talk to the server) and
+// resolves once a token is ready.
+function getSignupTurnstileToken() {
+    if (turnstileToken) return Promise.resolve(turnstileToken);
+    return new Promise((resolve) => {
+        _pendingTurnstileResolve = resolve;
+        ensureSignupTurnstile();
+    });
 }
 
 // Swaps step 7 (photo picker) for the "Setting up your experience" spinner
@@ -10463,9 +10517,27 @@ function _fitRecoveryKeyToOneLine(box) {
 }
 
 async function handleSignup() {
-    // Disable the button the instant they click, before the wipe.
+    // Disable the button the instant they click, before anything else.
     const _btn = document.getElementById('signupBtn');
     if (_btn) _btn.disabled = true;
+
+    // Human verification happens here — after Create Account is clicked,
+    // right before we talk to the server, never earlier in the wizard.
+    // Inputs stay locked for the whole check, interactive or not.
+    _lockSignupInputs(true);
+    let _verifiedToken;
+    try {
+        _verifiedToken = await getSignupTurnstileToken();
+    } finally {
+        _lockSignupInputs(false);
+    }
+
+    if (!_verifiedToken) {
+        if (_btn) _btn.disabled = false;
+        showAuthError('Please complete the verification challenge');
+        return;
+    }
+
     _showSigningUpScreen(true, 'Setting up your experience…');
 
     // Wipe first, before anything else and before talking to the server.
@@ -14207,6 +14279,7 @@ function showChatPanel() {
     // Rows being dragged in the current gesture (visible rows only, refreshed
     // at the start of every gesture — see _pxSyncFeed).
     let dragRows = [];
+    let dragBaseX = 0; // panel x when a swipe-back took over (non-zero if grabbed mid-open)
     _chatPanelGen++;
     let closing = false;
 
@@ -14410,13 +14483,11 @@ function showChatPanel() {
         // gesture too, so a stuck lock can never survive into a new attempt.
         const _cmReset = document.getElementById('chatMessages');
         if (_cmReset) _cmReset.style.pointerEvents = '';
-        endSwipeFx();
-        // Freeze any in-flight push / snap-back where it currently is. (Not a
-        // reset: a plain tap inside the chat must leave the feed parked at -30%.)
-        _pxSettleX(chatPanel);
-        if (friendsBarScroll) _pxSettleX(friendsBarScroll);
-        if (bottomNav) _pxSettleX(bottomNav);
-        _pxFeedMarked().forEach(_pxSettleX);
+        // NOTE: deliberately NOT freezing the in-flight open / snap-back animation
+        // here. A touch that turns out to be a vertical scroll or a tap must let the
+        // animation keep playing (iOS lets you interact mid-transition). The
+        // animation is only taken over once a horizontal swipe-back is confirmed
+        // in onTouchMove.
     }
 
     function onTouchMove(e) {
@@ -14434,6 +14505,13 @@ function showChatPanel() {
                 // rest of the drag doesn't have to carry however many
                 // hundred message nodes happen to be sitting above/below.
                 if (isHorizontal && dx >= 0) {
+                    // Take over any in-flight open / snap-back from exactly where it
+                    // is now, so the drag continues from there instead of jumping.
+                    dragBaseX = _pxSettleX(chatPanel);
+                    if (friendsBarScroll) _pxSettleX(friendsBarScroll);
+                    if (bottomNav) _pxSettleX(bottomNav);
+                    _pxFeedMarked().forEach(_pxSettleX);
+                    endSwipeFx();   // drop leftover ghosts from the open / a previous gesture
                     startSwipeFx();
                     dragRows = _pxSyncFeed(); // this gesture's rows: whatever is on screen right now
                     _chatTrimForSwipeBack();
@@ -14453,7 +14531,7 @@ function showChatPanel() {
 
         // Dragging back past the start edge clamps at 0 instead of freezing
         // wherever the last positive frame left things.
-        const x = Math.max(dx, 0);
+        const x = Math.max(dragBaseX + dx, 0);
         const progress = Math.min(x / window.innerWidth, 1);
         chatPanel.style.transform = `translateX(${x}px)`;
         const followX = `translateX(${-window.innerWidth * 0.3 * (1 - progress)}px)`;
@@ -14473,7 +14551,7 @@ function showChatPanel() {
         if (!isDragging || !isHorizontal) return;
         isDragging = false;
 
-        const totalDeltaX = e.changedTouches[0].clientX - startX;
+        const totalDeltaX = dragBaseX + (e.changedTouches[0].clientX - startX);
 
         if (totalDeltaX > window.innerWidth * 0.10) {
             triggerDismiss();
@@ -14494,8 +14572,9 @@ function showChatPanel() {
 
             // Swipe canceled: the title shrinks back into the back button, which
             // returns to full size, then the real elements take over again.
+            const _snapFx = fx;
             const _fxBack = animateSwipeFx(0, 300);
-            if (_fxBack) _fxBack.onfinish = () => endSwipeFx();
+            if (_fxBack) _fxBack.onfinish = () => { if (fx === _snapFx) endSwipeFx(); };
 
             if (friendsBarScroll) _pxAnimate(friendsBarScroll, _cur(friendsBarScroll), '-30%', 300);
             if (bottomNav) _pxAnimate(bottomNav, _cur(bottomNav), '-30%', 300);
@@ -26441,6 +26520,8 @@ function showForgotStep(step) {
 
     const sub = document.getElementById('forgotTopSub');
     if (sub) sub.textContent = _FORGOT_SUBTITLES[step] || '';
+    const nextBtn = document.getElementById('forgotNextBtn');
+    if (nextBtn) nextBtn.textContent = step === 2 ? 'Reset password' : 'Continue';
 
     // Progress dots. The checking screen is a loading state, not a step, so it
     // keeps the last step's dot lit (same as the signup spinner); once done,
@@ -26737,16 +26818,57 @@ document.addEventListener('DOMContentLoaded', () => {
         const sub = document.getElementById('loginStep2Sub');
         sub.innerHTML = `Signing in as <strong>@${username}</strong>`;
         document.getElementById('loginStep1').style.display = 'none';
-        document.getElementById('loginStep2').style.display = 'block';
+        document.getElementById('loginStep2').style.display = 'flex';
 
         // Fallback in case they never focused/typed in the field (autofill etc.)
         ensureLoginTurnstile();
+        document.getElementById('loginPassword').focus();
 
         // Device account limit is intentionally NOT checked here. They
         // always land on the password step first; the limit is only
         // reported once they submit username + password together via
         // handleLogin(), so nothing about the check fires before a full
         // login attempt has actually been made.
+    });
+
+    // ── Login flow: logo intro → "Enter username" → "Enter password" ──────────
+    const _loginFlowEl = document.getElementById('loginFlow');
+    const _loginPwEl = document.getElementById('loginPassword');
+    const _loginNextEl = document.getElementById('loginStep1Next');
+    // Dim Continue until there is something typed; show the ✕ clear button only when it has text.
+    function _syncLoginField(inputId, clearId) {
+        const inp = document.getElementById(inputId);
+        inp.parentElement.classList.toggle('has-value', inp.value.length > 0);
+    }
+    function _syncLoginUsernameUI() {
+        _loginNextEl.disabled = document.getElementById('loginUsername').value.trim() === '';
+        _syncLoginField('loginUsername');
+    }
+    document.getElementById('loginUsername').addEventListener('input', _syncLoginUsernameUI);
+    _loginPwEl.addEventListener('input', () => _syncLoginField('loginPassword'));
+    document.getElementById('loginUsernameClear').addEventListener('click', () => {
+        const u = document.getElementById('loginUsername');
+        u.value = ''; _syncLoginUsernameUI(); u.focus();
+    });
+    document.getElementById('loginPasswordClear').addEventListener('click', () => {
+        _loginPwEl.value = ''; _syncLoginField('loginPassword'); _loginPwEl.focus();
+    });
+    // Keep the keyboard up when tapping ✕
+    ['loginUsernameClear', 'loginPasswordClear'].forEach(id =>
+        document.getElementById(id).addEventListener('mousedown', e => e.preventDefault()));
+
+    document.getElementById('loginIntroNext').addEventListener('click', () => {
+        triggerNativeHaptic();
+        document.getElementById('loginStep2').style.display = 'none';
+        document.getElementById('loginStep1').style.display = 'flex';
+        _loginFlowEl.style.display = 'flex';
+        _syncLoginUsernameUI();
+        document.getElementById('loginUsername').focus();
+    });
+    document.getElementById('loginBackToIntro').addEventListener('click', () => {
+        triggerNativeHaptic();
+        document.getElementById('loginUsername').blur();
+        _loginFlowEl.style.display = 'none';
     });
 
     const _loginUsernameEl = document.getElementById('loginUsername');
@@ -26763,8 +26885,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('loginBackToUser').addEventListener('click', () => {
         document.getElementById('loginStep2').style.display = 'none';
-        document.getElementById('loginStep1').style.display = 'block';
+        document.getElementById('loginStep1').style.display = 'flex';
         document.getElementById('loginPassword').value = '';
+        _syncLoginField('loginPassword');
+        document.getElementById('loginUsername').focus();
     });
 
     // ── Switch between login / signup ─────────────────────────────────────────
@@ -26786,7 +26910,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('signupForm').style.display = 'none';
         document.getElementById('loginForm').style.display = 'flex';
         document.getElementById('loginStep2').style.display = 'none';
-        document.getElementById('loginStep1').style.display = 'block';
+        document.getElementById('loginStep1').style.display = 'flex';
+        _loginFlowEl.style.display = 'none';
     });
 
     // ── Forgot password ───────────────────────────────────────────────────────
@@ -26803,6 +26928,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('forgotTopBack').addEventListener('click', _forgotBack);
     document.getElementById('forgotTopNext').addEventListener('click', _forgotNext);
+    document.getElementById('forgotNextBtn').addEventListener('click', _forgotNext);
     ['forgotUsername', 'forgotRecoveryKey', 'forgotNewPassword'].forEach(id => {
         document.getElementById(id).addEventListener('keypress', (e) => {
             if (e.key === 'Enter') _forgotNext();
@@ -26813,10 +26939,13 @@ document.addEventListener('DOMContentLoaded', () => {
         triggerNativeHaptic();
         document.getElementById('loginUsername').value = document.getElementById('forgotUsername').value.trim();
         document.getElementById('loginPassword').value = '';
+        _syncLoginField('loginPassword');
         document.getElementById('forgotForm').style.display = 'none';
         document.getElementById('loginForm').style.display = 'flex';
         document.getElementById('loginStep2').style.display = 'none';
-        document.getElementById('loginStep1').style.display = 'block';
+        document.getElementById('loginStep1').style.display = 'flex';
+        _loginFlowEl.style.display = 'flex';
+        _syncLoginUsernameUI();
     });
 
     // ── Step 0: Askly License ─────────────────────────────────────────────────
@@ -26969,15 +27098,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const birthdate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         signupWizardData.birthdate = birthdate;
         signupWizardData.age = age;
-        document.getElementById('ageConfirmText').textContent = `You're ${age}?`;
-        showSignupStep('ageConfirm');
+        showCustomConfirm(`You're ${age}?`, "You can't change this later", { confirmLabel: 'Confirm', cancelLabel: 'Back' })
+            .then((ok) => { if (ok) showSignupStep(5); });
     });
 
     document.getElementById('signupStep4Back').addEventListener('click', () => showSignupStep(3));
-
-    // ── Age confirm ───────────────────────────────────────────────────────────
-    document.getElementById('ageConfirmBack').addEventListener('click', () => showSignupStep(4));
-    document.getElementById('ageConfirmNext').addEventListener('click', () => showSignupStep(5));
 
     // ── Step 5: Country ───────────────────────────────────────────────────────
     document.getElementById('signupStep5Next').addEventListener('click', () => {
@@ -33269,6 +33394,10 @@ document.addEventListener('contextmenu', (e) => {
                       disabledFrom: last ? 'signupBtn' : null }];
         }
         if (loginForm && loginForm.style.display !== 'none') {
+            if (shown('loginFlow') && !shown('loginStep2')) {
+                return [{ id: 'loginBackToIntro', icon: 'back', kind: 'secondary', label: 'Back' },
+                        { id: 'loginStep1Next', icon: 'next', kind: 'primary', label: 'Continue', disabledFrom: 'loginStep1Next' }];
+            }
             if (shown('loginStep2')) {
                 return [{ id: 'loginBackToUser', icon: 'back', kind: 'secondary', label: 'Different username' },
                         { id: 'switchToForgot', icon: 'key', kind: 'secondary', label: 'Reset password' },
@@ -33278,7 +33407,7 @@ document.addEventListener('contextmenu', (e) => {
             const canSignup = !!sw && !(swp && swp.style.display === 'none') && sw.style.display !== 'none';
             const out = [];
             if (canSignup) out.push({ id: 'switchToSignup', icon: 'signup', kind: 'secondary', label: 'Create an account' });
-            out.push({ id: 'loginStep1Next', icon: 'next', kind: 'primary', label: 'Continue' });
+            out.push({ id: 'loginIntroNext', icon: 'next', kind: 'primary', label: 'Continue' });
             return out;
         }
         return [];
