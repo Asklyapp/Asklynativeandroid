@@ -1344,19 +1344,9 @@ public class MainActivity extends Activity implements AppController.Listener {
             navBottom = insets.getStableInsetBottom();                    // navigation bar only
             imeBottom = insets.getSystemWindowInsetBottom();              // navigation bar + keyboard
         }
-        // 3-button navigation: never let the web view draw under the buttons. Some devices report
-        // a too-small / zero bottom inset, so use the system's own nav bar height as a floor.
-        // Gesture navigation (swipe, no buttons): nothing to protect, the page may use the full height.
-        // The REAL insets decide, not the settings: some phones (Xiaomi, Huawei, Samsung "hide bar")
-        // report 3-button mode while the bar is hidden / swiped away, which used to leave a black
-        // strip at the bottom. No visible buttons => nothing is reserved at all.
-        if (!navButtonsVisible(insets, imeBottom)) {
-            navBottom = 0;
-            // Fallback for phones that under-report (some One UI / OEM builds): the guesses above
-            // said "no bar", but the screen really is taller than the app area. Never in gesture mode.
-            if (!fullscreen && navMode() != 2) navBottom = displayDiffBottom();
-        }
-        else if (!fullscreen) navBottom = Math.max(navBottom, extraNavBottom(insets, imeBottom <= navBottom));
+        // Standard Android behaviour: reserve exactly the bottom inset the system reports. It is
+        // already visibility-aware: buttons or gesture pill -> their height, hidden bar -> 0.
+        if (fullscreen) navBottom = 0;
         // The web view now runs under the navigation bar (full screen). The app does NOT draw a
         // bottom bar; it reports the sizes and the page reserves the space itself (see
         // --native-nav-bottom). The keyboard opens OVER the view: covered = its height from the
@@ -1388,99 +1378,6 @@ public class MainActivity extends Activity implements AppController.Listener {
         return Build.VERSION.SDK_INT >= 30
                 ? insets.getInsets(WindowInsets.Type.systemBars()).bottom
                 : insets.getSystemWindowInsetBottom();
-    }
-
-    /**
-     * The bottom bar can be under-reported (some phones / Android versions). Ask every source we
-     * have and take the largest: insets ignoring visibility, tappable area, the system's nav bar
-     * height for 3-button mode, a measured gap to the visible display frame, and a manual floor.
-     */
-    @SuppressWarnings("deprecation")
-    private int extraNavBottom(WindowInsets insets, boolean keyboardClosed) {
-        float density = getResources().getDisplayMetrics().density;
-        int best = Math.round(AppConfig.NAV_BAR_MIN_DP * density);
-        if (Build.VERSION.SDK_INT >= 30) {
-            best = Math.max(best, insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom);
-            best = Math.max(best, insets.getInsets(WindowInsets.Type.tappableElement()).bottom);
-        }
-        best = Math.max(best, threeButtonNavHeight());
-        if (keyboardClosed && root != null && root.getHeight() > 0) {
-            try {
-                android.graphics.Rect r = new android.graphics.Rect();
-                getWindow().getDecorView().getWindowVisibleDisplayFrame(r);
-                int[] loc = new int[2];
-                root.getLocationOnScreen(loc);
-                best = Math.max(best, loc[1] + root.getHeight() - r.bottom);
-            } catch (Exception ignored) {
-            }
-        }
-        Log.d(TAG, "nav bar bottom = " + best + "px");
-        return best;
-    }
-
-    /** 0 = 3-button, 1 = 2-button, 2 = gesture, -1 = unknown. */
-    private int navMode() {
-        try {
-            int mode = android.provider.Settings.Secure.getInt(getContentResolver(), "navigation_mode", -1);
-            if (mode < 0) {
-                int mid = getResources().getIdentifier("config_navBarInteractionMode", "integer", "android");
-                if (mid > 0) mode = getResources().getInteger(mid);
-            }
-            return mode;
-        } catch (Exception e) {
-            return -1;
-        }
-    }
-
-    /** True only while the on-screen back/home/recents buttons are really showing. */
-    @SuppressWarnings("deprecation")
-    private boolean navButtonsVisible(WindowInsets insets, int imeBottom) {
-        if (navMode() == 2) return false;                       // gesture navigation
-        if (Build.VERSION.SDK_INT >= 30) {
-            if (!insets.isVisible(WindowInsets.Type.navigationBars())) return false;   // swiped away / hidden
-            // Gesture pill or hidden bar: nothing tappable at the bottom.
-            return insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0;
-        }
-        // Android 8-10: the system inset is 0 when the bar is hidden (and no keyboard is open).
-        if (imeBottom == 0) return false;
-        return !isGestureNav(insets);
-    }
-
-    /** Real display height minus the app's usable height = a visible bottom navigation bar (portrait). */
-    @SuppressWarnings("deprecation")
-    private int displayDiffBottom() {
-        try {
-            android.view.Display d = getWindowManager().getDefaultDisplay();
-            android.graphics.Point real = new android.graphics.Point();
-            android.graphics.Point app = new android.graphics.Point();
-            d.getRealSize(real);
-            d.getSize(app);
-            return Math.max(0, real.y - app.y);
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    /** True when the phone uses swipe gestures instead of the on-screen buttons. */
-    private boolean isGestureNav(WindowInsets insets) {
-        int mode = navMode();
-        if (mode == 2) return true;
-        if (mode == 0 || mode == 1) return false;
-        // Unknown: the tappable area at the bottom is empty with gestures, the bar height with buttons.
-        return Build.VERSION.SDK_INT >= 30
-                && insets.getInsets(WindowInsets.Type.tappableElement()).bottom == 0;
-    }
-
-    /** Height of the on-screen back/home/recents bar when 3-button (or 2-button) navigation is on, else 0. */
-    private int threeButtonNavHeight() {
-        try {
-            int mode = navMode();
-            if (mode == 2) return 0;
-            int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-            return (id > 0 && mode >= 0) ? getResources().getDimensionPixelSize(id) : 0;
-        } catch (Exception e) {
-            return 0;
-        }
     }
 
     // ------------------------------------------------------------------
