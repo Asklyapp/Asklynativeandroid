@@ -19,7 +19,7 @@ final class AppConfig {
      * height (--native-nav-bottom) and your page reserves the space.
      * true  = the app keeps the web view above the navigation bar itself (page never sees it).
      */
-    static final boolean NATIVE_NAV_SPACER = false;
+    static final boolean NATIVE_NAV_SPACER = true;
 
     /**
      * Minimum space (dp) kept free at the bottom for the system navigation bar. 0 = automatic.
