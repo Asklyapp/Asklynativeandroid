@@ -1271,24 +1271,18 @@ public class MainActivity extends Activity implements AppController.Listener {
     @SuppressWarnings("deprecation")
     private void setupWindow() {
         Window w = getWindow();
+        // Normal Android layout - NOT full screen: the system itself keeps the window between its
+        // status bar and navigation bar (buttons / gesture area) and draws them. No inset maths.
         if (Build.VERSION.SDK_INT >= 30) {
-            w.setDecorFitsSystemWindows(false);
+            w.setDecorFitsSystemWindows(true);
         } else {
-            w.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            w.getDecorView().setSystemUiVisibility(0);
         }
-        w.setStatusBarColor(Color.TRANSPARENT);
-        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setStatusBarColor(statusColor);
+        w.setNavigationBarColor(navColor);
         if (Build.VERSION.SDK_INT >= 29) {
             w.setStatusBarContrastEnforced(false);
             w.setNavigationBarContrastEnforced(false);
-        }
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams lp = w.getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            w.setAttributes(lp);
         }
     }
 
@@ -1296,6 +1290,8 @@ public class MainActivity extends Activity implements AppController.Listener {
     private void applyBars(int status, int nav, Boolean statusDarkIcons, Boolean navDarkIcons, boolean fromJs) {
         statusSpacer.setBackgroundColor(status);
         navSpacer.setBackgroundColor(nav);
+        getWindow().setStatusBarColor(status);       // the system draws the bars with the page's colors
+        getWindow().setNavigationBarColor(nav);
 
         boolean darkStatusIcons = statusDarkIcons != null ? statusDarkIcons : isLight(status);
         boolean darkNavIcons = navDarkIcons != null ? navDarkIcons : isLight(nav);
@@ -1344,14 +1340,15 @@ public class MainActivity extends Activity implements AppController.Listener {
             navBottom = insets.getStableInsetBottom();                    // navigation bar only
             imeBottom = insets.getSystemWindowInsetBottom();              // navigation bar + keyboard
         }
-        // One rule for every Android version: reserve what the system reports for the bar.
-        //  - Android 11+: the bar's own inset, 0 while it is hidden.
-        //  - Android 10 and older: the stable bottom inset (the bar), 0 while the bar is hidden
-        //    (the system bottom inset is 0 then, unless a keyboard is open).
+        // With 3-button / 2-button navigation (the phone's own setting says so) the bar is always on
+        // screen, so reserve it no matter what a phone reports about visibility or "tappable" areas
+        // (One UI gets those wrong). Otherwise (gestures / unknown) use the visibility-aware inset.
         if (fullscreen) navBottom = 0;
-        else if (Build.VERSION.SDK_INT >= 30) {
-            if (!insets.isVisible(WindowInsets.Type.navigationBars())) navBottom = 0;
-        } else if (imeBottom == 0) navBottom = 0;
+        else {
+            int mode = navMode();
+            if (mode == 0 || mode == 1) navBottom = Math.max(navBottom, threeButtonNavHeight());
+            else if (Build.VERSION.SDK_INT >= 30 ? !insets.isVisible(WindowInsets.Type.navigationBars()) : imeBottom == 0) navBottom = 0;
+        }
         // The web view now runs under the navigation bar (full screen). The app does NOT draw a
         // bottom bar; it reports the sizes and the page reserves the space itself (see
         // --native-nav-bottom). The keyboard opens OVER the view: covered = its height from the
@@ -1383,6 +1380,32 @@ public class MainActivity extends Activity implements AppController.Listener {
         return Build.VERSION.SDK_INT >= 30
                 ? insets.getInsets(WindowInsets.Type.systemBars()).bottom
                 : insets.getSystemWindowInsetBottom();
+    }
+
+    /** 0 = 3-button, 1 = 2-button, 2 = gesture, -1 = unknown. */
+    private int navMode() {
+        try {
+            int mode = android.provider.Settings.Secure.getInt(getContentResolver(), "navigation_mode", -1);
+            if (mode < 0) {
+                int mid = getResources().getIdentifier("config_navBarInteractionMode", "integer", "android");
+                if (mid > 0) mode = getResources().getInteger(mid);
+            }
+            return mode;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Height of the on-screen back/home/recents bar when 3-button (or 2-button) navigation is on, else 0. */
+    private int threeButtonNavHeight() {
+        try {
+            int mode = navMode();
+            if (mode == 2) return 0;
+            int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+            return (id > 0 && mode >= 0) ? getResources().getDimensionPixelSize(id) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     // ------------------------------------------------------------------
