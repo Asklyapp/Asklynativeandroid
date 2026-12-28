@@ -56,4 +56,7 @@ final class AppConfig {
      */
     static final String LOCAL_HOST = "127.0.0.1";
     static final int LOCAL_PORT = 38771;
+
+    /** The address the web view sees: https://APP_HOST. It never goes to the internet. */
+    static final String APP_HOST = "com.askly.android";
 }

@@ -296,7 +296,7 @@ public class MainActivity extends Activity implements AppController.Listener {
     // ------------------------------------------------------------------
 
     private String appOrigin() {
-        return "http://" + AppConfig.LOCAL_HOST + ":" + localPort();
+        return "https://" + AppConfig.APP_HOST;
     }
 
     private boolean isAppOrigin(String uri) {
@@ -396,6 +396,34 @@ public class MainActivity extends Activity implements AppController.Listener {
     }
 
     private final class AppWebViewClient extends WebViewClient {
+        // Answers https://APP_HOST from the on-device server.
+        @Override
+        public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            android.net.Uri u = r.getUrl();
+            if (!"https".equals(u.getScheme()) || !AppConfig.APP_HOST.equals(u.getHost())) return null;
+            try {
+                String q = u.getEncodedQuery();
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(
+                        "http://" + AppConfig.LOCAL_HOST + ":" + localPort() + u.getEncodedPath()
+                        + (q == null ? "" : "?" + q)).openConnection(java.net.Proxy.NO_PROXY);
+                c.setRequestMethod(r.getMethod());
+                for (java.util.Map.Entry<String, String> h : r.getRequestHeaders().entrySet())
+                    c.setRequestProperty(h.getKey(), h.getValue());
+                int code = c.getResponseCode();
+                java.util.Map<String, String> headers = new java.util.HashMap<>();
+                for (String k : c.getHeaderFields().keySet())
+                    if (k != null) headers.put(k, c.getHeaderField(k));
+                String type = c.getContentType() == null ? "application/octet-stream" : c.getContentType();
+                java.io.InputStream body = code < 400 ? c.getInputStream() : c.getErrorStream();
+                if (body == null) body = new ByteArrayInputStream(new byte[0]);
+                return new android.webkit.WebResourceResponse(type.split(";")[0],
+                        type.contains("utf-8") ? "utf-8" : null, code, c.getResponseMessage(), headers, body);
+            } catch (Exception e) {
+                return new android.webkit.WebResourceResponse("text/plain", "utf-8", 502, "Local server error",
+                        new java.util.HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
+            }
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             String u = r.getUrl() == null ? "" : r.getUrl().toString();
