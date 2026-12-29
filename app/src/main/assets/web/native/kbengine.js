@@ -1555,13 +1555,13 @@ function getSafeAreaBottom() {
 // calc(50px + env(safe-area-inset-bottom)) + any extra the growing input needs.
 // (No DOM probe: the safe-area value is cached.)
 function getBasePadding() {
-  return 50 + getSafeAreaBottom() + _inputGrowExtra;
+  return 70 + getSafeAreaBottom() + _inputGrowExtra;
 }
 
 // Bottom room for a given keyboard height. iOS already covers the safe area once
 // the keyboard is up, so it is subtracted from the lift.
 function padFor(kb) {
-  return getBasePadding() + (kb > 0 ? kb - getSafeAreaBottom() : 0);
+  return getBasePadding() + (kb > 0 ? kb - getSafeAreaBottom() - barExtraDrop() : 0);
 }
 
 const lift = { v: 0, vel: 0, target: 0, raf: 0, t: 0, base: 0, mStart: 0, written: null, pin: false };
@@ -1571,18 +1571,31 @@ const LIFT_FREQ_BAR = 17;
 const bar = { v: 0, vel: 0, target: 0 };
 let lastRealKb = 0;   // last real keyboard height seen this session (memory only, never stored)
 
-// How far the bottom bar rides up for lift value v. Same final positions the old
-// padding/translate code produced, with the constant trims faded in over LIFT_RAMP.
+// While the keyboard is up, the bar's own bottom padding (safe area included) is
+// cancelled and replaced by KB_GAP: the extra padding slides behind the keyboard.
+// The CSS padding itself is never touched, so it is back as soon as the bar drops.
+const KB_GAP = 0;   // px between the bar's content and the keyboard
+
+// How much less than the keyboard height the bar has to travel.
+function barTrim() {
+  return btmPad - KB_GAP + (skbActive() ? 0 : KB_EXTRA_TRIM);
+}
+// Difference from the previous trim, so the messages drop by the same amount as
+// the bar and the space between the last message and the bar stays as it was.
+function barExtraDrop() {
+  const old = btmchat.classList.contains('oldkl');
+  const prev = skbActive() ? (old ? 0 : btmPad - 8) : (old ? KB_EXTRA_TRIM : 15 + KB_EXTRA_TRIM);
+  return barTrim() - prev;
+}
+// How far the bottom bar rides up for lift value v (trim faded in over LIFT_RAMP).
 function liftBarOffset(v) {
   if (v <= 0) return 0;
-  const old = btmchat.classList.contains('oldkl');
-  const c = skbActive() ? (old ? 0 : BTM_BASE_PADDING - 8) : (old ? KB_EXTRA_TRIM : 15 + KB_EXTRA_TRIM);
-  return v - c * Math.min(1, v / LIFT_RAMP);
+  return v - barTrim() * Math.min(1, v / LIFT_RAMP);
 }
-// How far the messages ride up (same as the old padding delta: kb - safe area).
+// How far the messages ride up.
 function liftMsgShift(v) {
   if (v <= 0) return 0;
-  return v - getSafeAreaBottom() * Math.min(1, v / LIFT_RAMP);
+  return v - (getSafeAreaBottom() + barExtraDrop()) * Math.min(1, v / LIFT_RAMP);
 }
 
 // The bar rises on a transform, so while it is ahead of the keyboard the strip under it
@@ -1664,6 +1677,7 @@ function liftTo(kb, opts) {
   kb = Math.max(0, kb || 0);
   _lastKbHeightForLift = kb;
   if (kb > 100) lastRealKb = kb;
+  if (kb > 0) btmPad = parseFloat(getComputedStyle(btmchat).paddingBottom) || 0;
   const snap = !!(opts && opts.snap);
 
   if (!snap && Math.abs(kb - lift.target) < 0.5 && Math.abs(kb - bar.target) < 0.5 && (lift.raf || lift.v === kb)) return;
@@ -1720,7 +1734,7 @@ function smoothLiftMessages(kbHeight, duration, opts = {}) {
 // ── BOTTOM CHAT BAR ────────────────────────────────────────────────────────
 // Default: padding method. If btmchat has class "oldkl": translateY method.
 
-const BTM_BASE_PADDING = parseFloat(getComputedStyle(btmchat).paddingBottom) || 0;
+let btmPad = parseFloat(getComputedStyle(btmchat).paddingBottom) || 0;   // re-read on each lift (rotation)
 
 // iOS 26+ adds a few extra px above the keyboard. Trim them so the bar sits as
 // close to the input as it did on iOS 18. iOS 26 freezes the "OS x_y" token in the
