@@ -2765,7 +2765,7 @@ body.light-mode .question-item.feed-item-animating {
 /* Standard Dark/Default Mode */
 .btmchat {
     position: absolute;
-    padding-bottom: max(30px, env(safe-area-inset-bottom));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
     bottom: 0;
     width: 100%;
     box-sizing: border-box;
@@ -2828,7 +2828,7 @@ padding-bottom: calc(50px + env(safe-area-inset-bottom));
     left: 0;
     right: 0;
     bottom: 0;
-    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+    padding-bottom: calc(50px + env(safe-area-inset-bottom));
     height: var(--app-vh, 100vh) !important;
     flex: 1;
     overflow-y: auto;

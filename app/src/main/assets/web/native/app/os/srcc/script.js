@@ -1119,7 +1119,7 @@ const VoiceMsg = (function () {
 
 const CAP_VERSION = '5.0.0'; // change this whenever you release a new version
 _initSQLite().catch(() => {});
-const REQUEST_ID = 'asklyWeb';
+const REQUEST_ID = 'lUg0CGFqtVKXDCsGiav4y8NKqpPrNFWIrEz4obpQ1zh2OdZapMiC47REI39ZtA87BCCEMIBpaSIXEDKJifsdD15fANtzk3d6rgMHvqA3JiqfO0mwcgAJCheCMbQbUH3fuAZ2LWnzxzl00kkbKbqvZ4';
 // ── Auth session storage: OPFS only ──────────────────────────────────────────
 // supabase-js keeps the login session (access + refresh token) through this
 // adapter and nowhere else. It lives in OPFS ('auth/session.json'); it is never
@@ -27381,54 +27381,94 @@ overlay.style.cssText = `
       <!-- Hidden file input for changing photo -->
       <input type="file" id="photoPreviewChangeInput" accept="image/*" style="display:none;">
 
-      <style>
-        .Previewbeforesendscreen #cpSheet,
-        .Previewbeforesendscreen #mentionPicker,
-        .Previewbeforesendscreen #stickerBtn,
-        .Previewbeforesendscreen #coinComposerBtn,
-        .Previewbeforesendscreen #sendBtn .sb-mic { display: none !important; }
-        .Previewbeforesendscreen #messageInput { padding-left: 14px !important; }
-        .Previewbeforesendscreen #sendBtn .sb-send { display: block !important; }
-      </style>
+      <!-- Bottom bar: matches real .btmchat / .chat-input exactly -->
+      <div style="
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        flex-shrink: 0;
+      ">
+        <div style="
+          display: flex; gap: 12px; align-items: flex-end;
+          padding: 5px 15px 5px 5px;
+          padding-bottom: max(5px, env(safe-area-inset-bottom));
+          position: relative;
+        ">
+          <!-- Change photo button styled like #chatPlusExpander / #cp-icon -->
+          <div id="photoPreviewChangeBtn" style="
+            flex-shrink: 0;
+            margin-left: 7px;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: #212121;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #fff;
+          ">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2" y="4" width="20" height="16" rx="3.5" ry="3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="8" cy="9" r="1.75" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M2 17.5 L7.5 11.5 L12 16 L15 13 L22 17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <textarea id="photoCaption" placeholder="Add a message…" rows="1" style="
+            flex: 1;
+            background: #212121;
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: none;
+            border-radius: 25px;
+            color: #fff;
+            font-size: 14px;
+            padding: 10px 50px 5px 20px;
+
+            resize: none;
+            outline: none;
+            line-height: 1.5;
+            min-height: 42px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-family: inherit;
+          "></textarea>
+          <button id="photoPreviewSend" style="
+            border-radius: 50%;
+            position: absolute;
+            right: 20px;
+            margin-bottom: 6.8px;
+            height: 30px;
+            width: 30px;
+            backdrop-filter: blur(30px);
+            background: #007aff;
+            border: none;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+          ">
+            <svg height="20px" width="20px" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+              <path fill="#ffffff" d="M55.66 13.66L84.34 42.34Q90 48 82 48L73 48Q65 48 65 56L65 80Q65 88 57 88L43 88Q35 88 35 80L35 56Q35 48 27 48L18 48Q10 48 15.66 42.34L44.34 13.66Q50 8 55.66 13.66Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
     `;
 
     document.body.appendChild(overlay);
 
-    // Borrow the chat's real #btmchat (same element, so same styling, listeners
-    // and keyboard lift). It goes back where it was when the preview closes.
-    const bar = document.getElementById('btmchat');
-    const input = document.getElementById('messageInput');
-    const home = document.createComment('btmchat');
-    const draftText = input.value;
-    bar.before(home);
-    overlay.appendChild(bar);
-    input.value = '';
-    input.style.height = '';
-    overlay.children[1].style.paddingBottom = 'var(--btmchat-h)';
+    // Auto-resize caption textarea
+    const captionEl = document.getElementById('photoCaption');
+    captionEl.addEventListener('input', () => {
+      captionEl.style.height = 'auto';
+      captionEl.style.height = Math.min(captionEl.scrollHeight, 150) + 'px';
+    });
 
-    // Capture on the overlay runs before the bar's own handlers, so while it's
-    // here: send = send photo, + = change photo, no voice hold.
-    const intercept = (ev) => {
-      const btn = ev.target.closest('#sendBtn, #chatPlusExpander');
-      if (!btn) return;
-      ev.stopPropagation();
-      if (ev.type === 'mousedown') ev.preventDefault(); // keep keyboard up
-      if (ev.type !== 'click') return;
-      if (btn.id === 'chatPlusExpander') document.getElementById('photoPreviewChangeInput').click();
-      if (btn.id === 'sendBtn') sendPhoto();
-    };
-    const types = ['pointerdown', 'pointerup', 'mousedown', 'click'];
-    types.forEach(t => overlay.addEventListener(t, intercept, true));
-
-    const closePreview = () => {
-      input.blur();
-      home.replaceWith(bar);
-      overlay.remove();
-      document.getElementById('messagePhotoInput').value = '';
-    };
-    const restoreDraft = () => {
-      input.value = draftText;
-      input.dispatchEvent(new Event('input'));
+    // Change photo button — triggers hidden file input
+    document.getElementById('photoPreviewChangeBtn').onclick = () => {
+      document.getElementById('photoPreviewChangeInput').click();
     };
 
     // When user picks a new photo from the change input
@@ -27446,14 +27486,13 @@ overlay.style.cssText = `
     });
 
     document.getElementById('photoPreviewCancel').onclick = () => {
-      closePreview();
-      restoreDraft();
+      overlay.remove();
+      document.getElementById('messagePhotoInput').value = '';
     };
 
-    const sendPhoto = async () => {
-      const caption = input.value.trim();
-      input.value = '';
-      closePreview();
+    document.getElementById('photoPreviewSend').onclick = async () => {
+      const caption = captionEl.value.trim();
+      overlay.remove();
 
       // Same spinner the logout flow uses. It stays up for the whole time it
       // takes to send the message(s) and comes down as soon as they're sent.
@@ -27471,7 +27510,6 @@ overlay.style.cssText = `
           await sendMessage();
         }
       } finally {
-        restoreDraft();
         _showLogoutOverlay(false);
       }
     };
